@@ -16,7 +16,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE / ".agent-flow/scripts"))
-from document_inventory import skill_directories
+from document_inventory import skill_directories  # noqa: E402
 
 PROFILES = json.loads((SOURCE / ".agent-flow/harnesses/models.json").read_text())
 CODEX_MODELS = {
@@ -574,6 +574,35 @@ def git_hook_path(target):
     return path if path.is_absolute() else target / path
 
 
+def install_ruff() -> Path:
+    assets = SOURCE / "skills/eval-flow/assets"
+    version = tomllib.loads((assets / "ruff.toml").read_text())["required-version"]
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    environment = cache.expanduser().resolve() / "agent-workspace/tools"
+    python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not python.exists():
+        subprocess.run([sys.executable, "-m", "venv", str(environment)], check=True)
+    result = subprocess.run(
+        [str(python), "-m", "ruff", "--version"], capture_output=True, text=True
+    )
+    if result.returncode or result.stdout.strip() != f"ruff {version}":
+        subprocess.run(
+            [
+                str(python),
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "-r",
+                str(assets / "requirements-format.txt"),
+            ],
+            check=True,
+        )
+        subprocess.run([str(python), "-m", "ruff", "--version"], check=True)
+    print(f"[harness] Ruff {version}: {shlex.quote(str(python))} -m ruff")
+    return python
+
+
 def main(default="both"):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -690,11 +719,11 @@ def main(default="both"):
             print(f"[harness] conflict: {name}")
         hook = git_hook_path(target)
         print(
-            f'[harness] commit-msg: {hook if hook else "preserve / not a Git project"}'
+            f"[harness] commit-msg: {hook if hook else 'preserve / not a Git project'}"
         )
         exclude = None if args.git_hook_only else exclude_target(target)
         print(
-            f'[harness] info/exclude: {exclude if exclude else "preserve / not a Git project"}'
+            f"[harness] info/exclude: {exclude if exclude else 'preserve / not a Git project'}"
         )
         if plan["conflicts"]:
             parser.exit(
@@ -703,6 +732,8 @@ def main(default="both"):
         if args.dry_run:
             print(f"[harness] preview {args.harness} in {target}; no target writes")
             return
+        if not args.git_hook_only:
+            install_ruff()
         finalize, external = git_side_effects(target, hook, exclude)
         apply_plan(plan, finalize=finalize, external=external)
         print(f"[harness] installed {args.harness} in {target}")
@@ -711,6 +742,7 @@ def main(default="both"):
         OSError,
         json.JSONDecodeError,
         tomllib.TOMLDecodeError,
+        subprocess.CalledProcessError,
     ) as error:
         parser.exit(1, f"[harness] {error}\n")
 

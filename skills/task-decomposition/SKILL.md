@@ -1,7 +1,7 @@
 ---
 name: task-decomposition
 version: 1.0
-description: 依 Spec（若曾具名問題觸發 usage-analyzer／impact-analyzer，答案已併入 Spec）把工作拆成可執行、可平行、可驗收的 task 與 item，並強制拆分粒度（每 task ≤ 5 個 item、每 item ≤ 300 行 code）。觸發語：「把這個 Spec 拆成 task」、「分拆 task」、「這個功能怎麼拆」、「拆 sub_tasks」。不適用於：Spec 尚未確立前、Router 判為 Tier 0 的微調。
+description: 依 Spec（若曾具名問題觸發 usage-analyzer／impact-analyzer，答案已併入 Spec）把工作拆成可執行、可平行、可驗收的 task 與 item（每 task ≤5 items；每 item ≤300 行）。觸發語：「把這個 Spec 拆成 task」、「分拆 task」、「這個功能怎麼拆」、「拆 sub_tasks」。不適用於：Spec 尚未確立前、Router 判為 Tier 0 的微調。
 ---
 
 # Task 分拆框架

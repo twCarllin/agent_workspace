@@ -23,13 +23,14 @@ smell 是調查線索，候選修法不自動要求抽象、拆分或新增型�
 - Formatter 可能重排整檔；若造成超出 task 範圍的大量變更，先調整 task 範圍與審查計畫，不靜默省略檔案。生成檔先改來源，再重新生成。
 - 交付附版本、設定路徑、受檢檔案、命令及退出碼。沒有適用檔案時記「不適用」及原因。工具缺失或檢查失敗時修復後再驗，不記通過。
 
-無專案設定時的命令（`python3` 換成專案直譯器，檔名換成 task 的實際檔案）：
+完整 `init` 會將固定版本 Ruff 安裝至使用者快取的獨立虛擬環境，並輸出命令。
+無專案設定時使用下列命令；檔名換成 task 的實際檔案。已有專案 Ruff 環境時可沿用，須符合固定版本。
 
 ```sh
-python3 -m pip install -r .agents/skills/eval-flow/assets/requirements-format.txt
-python3 -m ruff format --config .agents/skills/eval-flow/assets/ruff.toml src/example.py
-python3 -m ruff format --config .agents/skills/eval-flow/assets/ruff.toml --check src/example.py
-python3 -m ruff check --config .agents/skills/eval-flow/assets/ruff.toml src/example.py
+FLOW_TOOL_PYTHON="${XDG_CACHE_HOME:-$HOME/.cache}/agent-workspace/tools/bin/python"
+"$FLOW_TOOL_PYTHON" -m ruff format --config .agents/skills/eval-flow/assets/ruff.toml src/example.py
+"$FLOW_TOOL_PYTHON" -m ruff format --config .agents/skills/eval-flow/assets/ruff.toml --check src/example.py
+"$FLOW_TOOL_PYTHON" -m ruff check --config .agents/skills/eval-flow/assets/ruff.toml src/example.py
 ```
 
 使用 Ruff 預設時，格式檢查後依專案既定 lint 指令執行。未指定時使用上述 Ruff lint 指令。
