@@ -76,7 +76,7 @@ Bugfix 是例外：**先診斷、後判級**。因為判級需要的資訊（改
 
 兩種 harness 都部署 `.agent-flow/` 共用核心與 `.agents/skills/` 專案 skills。Claude 的專案 skills 連結至同一份內容。安裝不寫入個人 skills。Claude 入口寫入 `CLAUDE.local.md`，不改動專案的 `CLAUDE.md`。Codex 入口同時寫入專案 `AGENTS.md` 的管理區段，以及 `.codex/config.toml` 的 `developer_instructions`；原有的專案指令保留。`CLAUDE.local.md`、`.codex/config.toml` 與其他工具鏈路徑會列入 `.git/info/exclude`，`AGENTS.md` 不在排除清單內。自訂角色、skill、hook 與既有 RETRO 保留並回報。
 
-安裝後重新載入 session，依客戶端要求檢查與信任 hooks。執行 `python3 .agent-flow/scripts/doctor.py --harness both` 檢查檔案與設定。doctor 不證明客戶端已啟用 hooks。既有 Git hook 或 core.hooksPath 由安裝器保留，依輸出的指令接入提交 gate。
+安裝後重新載入 session，依客戶端要求檢查與信任 hooks。執行 `python3 .agent-flow/scripts/doctor.py --harness both` 檢查檔案與設定。doctor 不證明客戶端已啟用 hooks。Git `pre-commit` 對實際 staged Python 執行 Ruff 格式與 lint 檢查，不自動改檔；優先使用 staged 專案設定，無設定時使用模板預設。`commit-msg` 保留 Eval Flow 提交 gate。既有 Git hook 或 core.hooksPath 由安裝器保留，依輸出的指令分別接入兩個 gate。`--attach` 與 `--git-hook-only` 也接入 pre-commit，但不安裝 Ruff 套件，須先有完整 init 建立的工具環境。
 
 更新時重跑相同安裝指令。已管理的 skills 會更新；來源已移除的管理 skills 才會刪除。舊 `.claude/hooks/` 指令透過相對連結使用同一套核心。
 

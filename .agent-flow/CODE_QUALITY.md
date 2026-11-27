@@ -35,6 +35,8 @@ FLOW_TOOL_PYTHON="${XDG_CACHE_HOME:-$HOME/.cache}/agent-workspace/tools/bin/pyth
 
 使用 Ruff 預設時，格式檢查後依專案既定 lint 指令執行。未指定時使用上述 Ruff lint 指令。
 
+安裝器會接入 Git `pre-commit`：只檢查本次 staged 的 Python 內容，在暫存 index 快照中讀取最近的 `.ruff.toml`、`ruff.toml` 或含 `[tool.ruff]` 的 `pyproject.toml`；沒有專案設定時使用模板預設。執行 `ruff format --check` 與 `ruff check --no-fix`，失敗阻止提交，不修改工作目錄或 index。刪除檔與符號連結略過；Ruff 環境缺失時停止，先完整執行 init。既有自訂 hook 或 `core.hooksPath` 保留，依安裝輸出的命令手動接入。
+
 ## 可閱讀性
 
 - 名稱說明用途；在上下文不足時避免 `data`、`tmp` 等泛稱。
@@ -114,6 +116,6 @@ FLOW_TOOL_PYTHON="${XDG_CACHE_HOME:-$HOME/.cache}/agent-workspace/tools/bin/pyth
 
 測試或實跑應核對：level 與結果一致、欄位可定位操作、同一失敗不重複、stdout 協定保持、敏感值未輸出；有 level 切換時核對診斷篩選不影響必要證據。斷言 event、level、欄位與可觀察結果，避免鎖住完整訊息文字。沿用既有測試與契約預算，不為每條文案另建案例。
 
-writer 附格式檢查及適用 log 證據；主 flow 在 step 5 核對並將實際命令納入驗證紀錄。checker 核對憑據，reviewer 審查可閱讀性與 log 語意。這些是交付與審查要求；現有 Git hook 不會另行執行 Ruff 或自動判斷 log 語意。
+writer 附格式檢查及適用 log 證據；主 flow 在 step 5 核對並將實際命令納入驗證紀錄。checker 核對憑據，reviewer 審查可閱讀性與 log 語意。Git pre-commit 再檢查實際 staged Python 的 Ruff 格式與 lint；hook 不會自動判斷 log 語意。
 
 參考：[Ruff formatter](https://docs.astral.sh/ruff/formatter/)、[Python Logging HOWTO](https://docs.python.org/3/howto/logging.html)。

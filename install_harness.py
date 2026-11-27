@@ -223,16 +223,17 @@ def exclude_target(target):
 def git_side_effects(target, hook, exclude, toolchain=None):
     """Finalize step and pre-apply state for the Git files written outside the planned tree."""
     external = {}
-    if hook:
-        external[hook] = (
-            ("link", os.readlink(hook), 0)
-            if hook.is_symlink()
-            else (
-                ("file", hook.read_bytes(), hook.stat().st_mode & 0o777)
-                if hook.exists()
-                else None
+    for path in (hook, git_hook_path(target, "pre-commit")):
+        if path:
+            external[path] = (
+                ("link", os.readlink(path), 0)
+                if path.is_symlink()
+                else (
+                    ("file", path.read_bytes(), path.stat().st_mode & 0o777)
+                    if path.exists()
+                    else None
+                )
             )
-        )
     if exclude:
         external[exclude] = (
             ("file", exclude.read_bytes(), exclude.stat().st_mode & 0o777)
@@ -242,6 +243,7 @@ def git_side_effects(target, hook, exclude, toolchain=None):
 
     def finalize():
         install_git_hook(target, toolchain=toolchain)
+        install_git_hook(target, toolchain=toolchain, name="pre-commit")
         if exclude:
             install_git_exclude(target)
 
@@ -480,7 +482,7 @@ def register_codex_agents(target):
     path.write_text(text)
 
 
-def install_git_hook(target, toolchain=None):
+def install_git_hook(target, toolchain=None, name="commit-msg"):
     import work_root
 
     if toolchain is None and work_root.git_root(target) != target:
@@ -492,10 +494,17 @@ def install_git_hook(target, toolchain=None):
         capture_output=True,
         text=True,
     )
+    script, marker = (
+        ("commit_message_gate.py", "agent-workspace managed commit message gate")
+        if name == "commit-msg"
+        else ("pre_commit_gate.py", "agent-workspace managed Ruff pre-commit gate")
+    )
+    arguments = ' "$1"' if name == "commit-msg" else ""
+    label = "commit" if name == "commit-msg" else name
     call = (
-        f'python3 {shlex.quote(str(toolchain / "commit_message_gate.py"))} "$1"'
+        f"python3 {shlex.quote(str(toolchain / script))}{arguments}"
         if toolchain is not None
-        else f'python3 "{MAIN_CHECKOUT}/.agent-flow/scripts/commit_message_gate.py" "$1"'
+        else f'python3 "{MAIN_CHECKOUT}/.agent-flow/scripts/{script}"{arguments}'
     )
     source_line = (
         f"# agent-workspace shared scripts: {toolchain}\n"
@@ -504,36 +513,27 @@ def install_git_hook(target, toolchain=None):
     )
     if result.returncode == 0:
         print(
-            f"[harness] commit gate 未啟用；existing core.hooksPath={result.stdout.strip()}; integrate:\n{source_line}{call}"
+            f"[harness] {label} gate 未啟用；existing core.hooksPath={result.stdout.strip()}; integrate:\n{source_line}{call}"
         )
         return False
     result = subprocess.run(
-        ["git", "-C", str(target), "rev-parse", "--git-path", "hooks/commit-msg"],
+        ["git", "-C", str(target), "rev-parse", "--git-path", f"hooks/{name}"],
         capture_output=True,
         text=True,
     )
     if result.returncode:
-        print("[harness] not a Git repository; commit-msg hook not installed")
+        print(f"[harness] not a Git repository; {name} hook not installed")
         return False
     path = Path(result.stdout.strip())
     if not path.is_absolute():
         path = target / path
-    if path.is_symlink() or (
-        path.exists()
-        and "agent-workspace managed commit message gate" not in path.read_text()
-    ):
+    if path.is_symlink() or (path.exists() and marker not in path.read_text()):
         print(
-            f"[harness] commit gate 未啟用；preserved existing commit-msg hook: {path}; integrate:\n{source_line}{call}"
+            f"[harness] {label} gate 未啟用；preserved existing {name} hook: {path}; integrate:\n{source_line}{call}"
         )
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        "#!/bin/sh\n# agent-workspace managed commit message gate\n"
-        + source_line
-        + "exec "
-        + call
-        + "\n"
-    )
+    path.write_text(f"#!/bin/sh\n# {marker}\n" + source_line + "exec " + call + "\n")
     path.chmod(0o755)
     return True
 
@@ -555,7 +555,7 @@ def populate(target, harness, repo_mode=False, *, runtime_target=None):
                     link_file(destination, skill)
 
 
-def git_hook_path(target):
+def git_hook_path(target, name="commit-msg"):
     result = subprocess.run(
         ["git", "-C", str(target), "config", "--get", "core.hooksPath"],
         capture_output=True,
@@ -564,7 +564,7 @@ def git_hook_path(target):
     if result.returncode == 0:
         return None
     result = subprocess.run(
-        ["git", "-C", str(target), "rev-parse", "--git-path", "hooks/commit-msg"],
+        ["git", "-C", str(target), "rev-parse", "--git-path", f"hooks/{name}"],
         capture_output=True,
         text=True,
     )
@@ -720,6 +720,10 @@ def main(default="both"):
         hook = git_hook_path(target)
         print(
             f"[harness] commit-msg: {hook if hook else 'preserve / not a Git project'}"
+        )
+        pre_commit = git_hook_path(target, "pre-commit")
+        print(
+            f"[harness] pre-commit: {pre_commit if pre_commit else 'preserve / not a Git project'}"
         )
         exclude = None if args.git_hook_only else exclude_target(target)
         print(

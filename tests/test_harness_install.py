@@ -39,9 +39,10 @@ class HarnessInstallTest(unittest.TestCase):
 
     def test_install_matrix_and_reinstall(self):
         for harness in ("claude", "codex", "both"):
-            with self.subTest(harness=harness), tempfile.TemporaryDirectory(
-                prefix="harness space "
-            ) as tmp:
+            with (
+                self.subTest(harness=harness),
+                tempfile.TemporaryDirectory(prefix="harness space ") as tmp,
+            ):
                 project = Path(tmp)
                 self.run_command(project, "git", "init", "-q")
                 for name in ("CLAUDE.md", "AGENTS.md"):
@@ -258,12 +259,15 @@ class HarnessInstallTest(unittest.TestCase):
                 project, "git", "worktree", "add", "-q", "--detach", str(worktree)
             )
             self.assertIn(".agent-flow", worktree_link.ensure_links(worktree))
-            status = lambda root: self.run_command(
-                root, "git", "status", "--porcelain"
-            ).stdout
             # Links add nothing untracked beyond what the main checkout already shows (AGENTS.md for Codex).
-            self.assertEqual(status(worktree), status(project))
-            self.assertNotIn(".agent-flow", status(worktree))
+            worktree_status = self.run_command(
+                worktree, "git", "status", "--porcelain"
+            ).stdout
+            project_status = self.run_command(
+                project, "git", "status", "--porcelain"
+            ).stdout
+            self.assertEqual(worktree_status, project_status)
+            self.assertNotIn(".agent-flow", worktree_status)
 
     def test_exclude_covers_nested_agent_workspace_clone(self):
         """A clone inside the project is a nested repository; the block must ignore it too."""
@@ -337,6 +341,7 @@ class HarnessInstallTest(unittest.TestCase):
             exclude = project / ".git/info/exclude"
             exclude.write_text("user.log\n")
             hook = installer.git_hook_path(project)
+            pre_commit = installer.git_hook_path(project, "pre-commit")
             plan = tx.build_plan(project, "claude", installer.populate, source=ROOT)
             finalize, external = installer.git_side_effects(project, hook, exclude)
             self.assertEqual(
@@ -344,16 +349,19 @@ class HarnessInstallTest(unittest.TestCase):
                 ("file", b"user.log\n", exclude.stat().st_mode & 0o777),
             )
             self.assertIsNone(external[hook])
+            self.assertIsNone(external[pre_commit])
 
             def failing():
                 finalize()
                 self.assertIn(installer.EXCLUDE_START, exclude.read_text())
+                self.assertTrue(pre_commit.is_file())
                 raise OSError("injected failure after git writes")
 
             with self.assertRaises(OSError):
                 tx.apply_plan(plan, finalize=failing, external=external)
             self.assertEqual(exclude.read_text(), "user.log\n")
             self.assertFalse(hook.exists())
+            self.assertFalse(pre_commit.exists())
             self.assertFalse((project / ".agent-flow").exists())
 
     def test_default_both_and_preserves_mixed_hooks_and_custom_roles(self):
