@@ -1,0 +1,165 @@
+file	runs_with_named_read_or_search
+.agent-flow/CLAUDE_ADAPTER.md	
+.agent-flow/CODEX_ADAPTER.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3
+.agent-flow/CODEX_MODEL_POLICY.md	
+.agent-flow/CODE_QUALITY.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t1-tier1-verify/A/3,t1-tier1-verify/B/1,t1-tier1-verify/B/2,t1-tier1-verify/B/3,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3,t2-dispatch-scope/B/1,t2-dispatch-scope/B/2
+.agent-flow/FLOW_CLI.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t1-tier1-verify/B/1
+.agent-flow/HARNESS.md	
+.agent-flow/PRACTICES.md	t2-dispatch-scope/A/1,t2-dispatch-scope/A/2
+.agent-flow/REVIEW_PACKET.md	
+.agent-flow/ROUTER.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3
+.agent-flow/WORK_RULES.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t1-tier1-verify/B/1,t1-tier1-verify/B/2,t1-tier1-verify/B/3,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3,t2-dispatch-scope/B/1,t2-dispatch-scope/B/2
+.agent-flow/roles/adversarial-verifier.md	
+.agent-flow/roles/code-reviewer.md	
+.agent-flow/roles/code-writer.md	
+.agent-flow/roles/design-architect.md	
+.agent-flow/roles/impact-analyzer.md	
+.agent-flow/roles/retro.md	
+.agent-flow/roles/system-investigator.md	
+.agent-flow/roles/task-decomposer.md	
+.agent-flow/roles/task-verifier.md	
+.agent-flow/roles/usage-analyzer.md	
+.claude/agents/adversarial-verifier.md	
+.claude/agents/code-reviewer.md	
+.claude/agents/code-writer.md	
+.claude/agents/design-architect.md	
+.claude/agents/impact-analyzer.md	
+.claude/agents/retro.md	
+.claude/agents/system-investigator.md	
+.claude/agents/task-decomposer.md	
+.claude/agents/task-verifier.md	
+.claude/agents/usage-analyzer.md	
+.codex/agents/adversarial-verifier.toml	
+.codex/agents/code-reviewer.toml	
+.codex/agents/code-writer.toml	
+.codex/agents/design-architect.toml	
+.codex/agents/impact-analyzer.toml	
+.codex/agents/retro.toml	
+.codex/agents/system-investigator.toml	
+.codex/agents/task-decomposer.toml	
+.codex/agents/task-verifier.toml	
+.codex/agents/usage-analyzer.toml	
+AGENTS.md	t2-dispatch-scope/B/3,t2-dispatch-scope/C/3
+CLAUDE.md	
+CODEX_ADAPTER.md	
+HISTORY.md	
+MODEL_POLICY.md	
+README.md	
+evals/README.md	
+evals/engineering-analysis/prompt.md	
+evals/engineering-feature-bug/prompt.md	
+evals/engineering-recovery/prompt.md	
+evals/engineering-verification/prompt.md	
+evals/pure-question/prompt.md	
+evals/resume-interrupted/prompt.md	
+evals/reuse-existing/prompt.md	
+evals/tier1-hitl-stop/prompt.md	
+evals/tier1-routing/prompt.md	
+impact/2026-07-25-tier2-p-worktree.md	
+impact/2026-07-28-gate-worktree-root.md	
+impact/2026-08-20-obs-hardening.md	
+impact/2026-09-05-checker-default.md	
+impact/2026-09-06-baseline-suite-guard.md	
+impact/2026-09-22-tier2-slimming.md	
+retro/BUGLOG.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2
+retro/GAMEDAY.md	
+retro/RETRO.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2
+risk/2026-07-25-tier2-p-worktree.md	
+risk/2026-07-28-gate-worktree-root.md	
+risk/2026-08-20-obs-hardening.md	
+risk/2026-09-05-checker-default.md	
+risk/2026-09-06-baseline-suite-guard.md	
+risk/2026-09-22-tier2-slimming.md	
+seed/RETRO.seed.md	
+skills/_deprecated/task-risk-analysis/SKILL.md	
+skills/adversarial-verification/SKILL.md	
+skills/automate-me/SKILL.md	
+skills/bug-diagnosis/SKILL.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t2-dispatch-scope/A/1,t2-dispatch-scope/A/3
+skills/design-comparison/SKILL.md	
+skills/eval-flow-resume/SKILL.md	
+skills/eval-flow-resume/references/legacy-cycle.md	
+skills/eval-flow/SKILL.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t1-tier1-verify/A/3,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3
+skills/eval-flow/references/decision-readiness.md	t1-tier1-verify/A/1,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3
+skills/eval-flow/references/dispatch-control.md	t2-dispatch-scope/A/1
+skills/eval-flow/references/efficiency.md	t1-tier1-verify/A/2
+skills/eval-flow/references/formats.md	
+skills/eval-flow/references/gates.md	t2-dispatch-scope/A/2
+skills/eval-flow/references/glossary.md	
+skills/eval-flow/references/rare-paths.md	
+skills/eval-flow/references/review.md	
+skills/eval-flow/references/testing-finish.md	
+skills/eval-flow/references/tier1.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t1-tier1-verify/A/3,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3
+skills/eval-flow/references/tier2-prep.md	
+skills/eval-flow/references/writing.md	
+skills/impact-analysis/SKILL.md	
+skills/parallel-run/SKILL.md	t2-dispatch-scope/A/1,t2-dispatch-scope/A/3
+skills/restate/SKILL.md	
+skills/root-cause-table/SKILL.md	
+skills/sharpen/SKILL.md	
+skills/skill-slimming/SKILL.md	
+skills/structural-correction/SKILL.md	
+skills/system-investigation/SKILL.md	
+skills/task-decomposition/SKILL.md	
+skills/task-decomposition/references/behavior-changes.md	
+skills/task-decomposition/references/wide-refactor.md	
+skills/test-strategy/SKILL.md	t1-tier1-verify/A/1,t1-tier1-verify/A/2,t1-tier1-verify/A/3,t2-dispatch-scope/A/1,t2-dispatch-scope/A/2,t2-dispatch-scope/A/3
+skills/test-strategy/references/baseline.md	t2-dispatch-scope/A/1
+skills/test-strategy/references/external-results.md	
+skills/test-strategy/references/writer-mine.md	
+skills/usage-scenario-analysis/SKILL.md	
+skills/verification-recipe/SKILL.md	
+spec/2026-07-25-tier2-p-worktree.md	
+spec/2026-07-28-gate-worktree-root.md	
+spec/2026-08-20-obs-hardening.md	
+spec/2026-09-05-checker-default.md	
+spec/2026-09-06-baseline-suite-guard.md	
+spec/2026-09-22-tier2-slimming.md	
+spec/2026-09-29-headless-dispatch.md	
+spec/2026-10-03-evalflow-restructure.md	
+spec/2026-10-03-harness-neutral-core.md	
+spec/2026-10-03-harness-portability.md	
+spec/2026-10-03-skill-evals.md	
+spec/2026-10-04-flow-efficiency.md	
+spec/2026-10-04-review-efficiency.md	
+spec/2026-10-19-flow-feedback.md	
+spec/2026-10-19-item-accounting.md	
+spec/2026-10-20-tier1-adaptive.md	
+spec/2026-11-04-engineering-capabilities.md	
+spec/2026-11-04-flow-next.md	
+spec/2026-11-09-codex-token-usage.md	
+spec/2026-11-17-navigation-targets.md	
+task/2026-07-16.md	
+task/2026-07-17.md	
+task/2026-07-18.md	
+task/2026-07-25.md	
+task/2026-07-28.md	
+task/2026-07-29-agent-ref-test.md	
+task/2026-07-29-doctor-skill-sync.md	
+task/2026-07-29.md	
+task/2026-07-30-deprecate-orphan-skills.md	
+task/2026-07-30-flow-doc-gaps.md	
+task/2026-07-30-reviewer-citation-discipline.md	
+task/2026-07-30-worktree-baseref.md	
+task/2026-07-30.md	
+task/2026-08-03.md	
+task/2026-08-07.md	
+task/2026-08-09.md	
+task/2026-08-20.md	
+task/2026-09-05.md	
+task/2026-09-06.md	
+task/2026-09-07.md	
+task/2026-09-08.md	
+task/2026-09-09.md	
+task/2026-09-11.md	
+task/2026-09-14.md	
+task/2026-09-19.md	
+task/2026-09-21.md	
+task/backlog-flow-improvements.md	
+tests/README.md	
+tests/fixtures/legacy_claude_router.md	
+usage/2026-07-25-tier2-p-worktree.md	
+usage/2026-07-28-gate-worktree-root.md	
+usage/2026-08-20-obs-hardening.md	
+usage/2026-09-05-checker-default.md	
+usage/2026-09-06-baseline-suite-guard.md	
+usage/2026-09-22-tier2-slimming.md	

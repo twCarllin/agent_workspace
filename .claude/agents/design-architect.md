@@ -24,5 +24,4 @@ model: claude-sonnet-5-5
 
 ## 報告信封
 
-- 回傳主 flow 的報告首行固定為 `* _YYYY-MM-DD HH:MM (<自報 model>)_`。
-- 報告最後一行恰好一個 `Self-check:` 行，以一句話自檢；其後不得有其他內容。
+- 報告最後一行恰好一個 `Self-check:` 行，首行為 `* _YYYY-MM-DD HH:MM (model)_` 戳記；hook 會檢查。

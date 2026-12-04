@@ -1,0 +1,292 @@
+diff --git a/.agent-flow/scripts/dispatch.py b/.agent-flow/scripts/dispatch.py
+index 0d19463..d51af0d 100644
+--- a/.agent-flow/scripts/dispatch.py
++++ b/.agent-flow/scripts/dispatch.py
+@@ -52,7 +52,7 @@ from pathlib import Path
+ HOOKS_DIR = os.path.dirname(os.path.realpath(__file__))
+ sys.path.insert(0, HOOKS_DIR)
+ import harness_adapter  # noqa: E402
+-import flow_rules  # noqa: E402
++import flow_rules
+ import run_evidence  # noqa: E402
+ import report_envelope_check  # noqa: E402
+ import retro_select  # noqa: E402
+@@ -538,7 +538,7 @@ def main():
+             print(f"[dispatch] {note}", file=sys.stderr)
+     before = git_status_paths() if allowed is not None else None
+     if allowed is not None and before is None:
+-        print("[dispatch] 無法取得派工前快照", file=sys.stderr)
++        print("[dispatch] 非 git repo，略過越界檢查", file=sys.stderr)
+ 
+     record = {
+         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+@@ -599,14 +599,7 @@ def main():
+         )
+     out_of_scope = record["out_of_scope"] or []
+     denials = record["permission_denials"]
+-    scope_unknown = allowed is not None and record["out_of_scope"] is None
+-    if scope_unknown:
+-        print(
+-            "[dispatch] 範圍待確認：保留交付，由主 flow 核對實際變更", file=sys.stderr
+-        )
+-    record["exit_code"] = (
+-        4 if out_of_scope else (2 if blocking or denials or scope_unknown else 0)
+-    )
++    record["exit_code"] = 4 if out_of_scope else (2 if blocking or denials else 0)
+ 
+     sys.stdout.write(report if report.endswith("\n") else report + "\n")
+     sys.stdout.flush()
+diff --git a/.agent-flow/scripts/test_baseline.py b/.agent-flow/scripts/test_baseline.py
+index c106c8f..fef8656 100644
+--- a/.agent-flow/scripts/test_baseline.py
++++ b/.agent-flow/scripts/test_baseline.py
+@@ -132,9 +132,7 @@ def _execute(command, *, shell, timeout):
+         else (
+             "execution_error"
+             if rc not in (0, 1) or "__suite__" in fails
+-            else "test_failure"
+-            if fails
+-            else "success"
++            else "test_failure" if fails else "success"
+         )
+     )
+     return {
+@@ -351,7 +349,6 @@ def cmd_baseline(args):
+             data = dict(previous, run_id=run_id, reused_from=previous["run_id"])
+             data.pop("failure_log", None)
+             data.pop("check_observations", None)
+-            data.pop("verified_merge_head", None)
+             os.makedirs("run", exist_ok=True)
+             _save(baseline_path(run_id), data)
+             print(
+@@ -444,13 +441,6 @@ def cmd_check(args):
+     )
+     if ancestry.returncode != 0:
+         fail("baseline 來源不是目前 HEAD 的祖先：拒絕扣除")
+-    merge_source = source_snapshot() if args.merged_head else None
+-    if merge_source:
+-        if cmd != base["cmd"] or base["run_id"] != run_id:
+-            fail("合併驗證須沿用同批次的全套命令")
+-        if base.get("verified_merge_head") == merge_source["head_sha"]:
+-            print(f"[test-gate] 沿用本批已通過的合併版本 {merge_source['head_sha']}")
+-            return
+     known = set(base["stable_failures"])
+     key = args.strike_key or "_default"
+     observations = [run_tests(cmd, args.timeout)]
+@@ -479,14 +469,6 @@ def cmd_check(args):
+         for test in real:
+             print(f"  - {test}", file=sys.stderr)
+         sys.exit(2)
+-    if merge_source:
+-        if (
+-            source_snapshot() != merge_source
+-            or environment_fingerprint() != base["environment"]
+-        ):
+-            fail("合併驗證期間來源或環境改變")
+-        base["verified_merge_head"] = merge_source["head_sha"]
+-        _save(path, base)
+     ignored = set(observations[0]["failures"]) & known
+     print(
+         "[test-gate] PASS: 無新增穩定失敗"
+@@ -661,7 +643,6 @@ def main():
+ 
+     p_check = sub.add_parser("check")
+     p_check.add_argument("--cmd")
+-    p_check.add_argument("--merged-head", action="store_true")
+     p_check.add_argument("--strike-key")
+     p_check.add_argument("--run-id")
+     p_check.set_defaults(func=cmd_check)
+diff --git a/tests/test_dispatch.py b/tests/test_dispatch.py
+index 3c2a533..b0a0313 100644
+--- a/tests/test_dispatch.py
++++ b/tests/test_dispatch.py
+@@ -744,22 +744,13 @@ class DispatchGuardsTest(DispatchFixture, unittest.TestCase):
+                 self.assertIn(outside, proc.stderr)
+ 
+     def test_b5_no_files_flag_and_non_git_dir(self):
++        """B5 [邊界]：無 --files → out_of_scope=null；非 git 目錄給 --files → 略過檢查、exit 依信封、out_of_scope=null。"""
+         for extra in ((), ("--files", "a.py")):
+             with self.subTest(extra=extra):
+                 proc = self.run_role(*extra, role="code-writer", touch=("b.py",))
+-                self.assertEqual(proc.returncode, 2 if extra else 0, proc.stderr)
++                self.assertEqual(proc.returncode, 0, proc.stderr)
+                 self.assertIsNone(self.records()[-1]["out_of_scope"])
+ 
+-    def test_writer_report_survives_missing_final_snapshot(self):
+-        self.init_git()
+-        proc = self.run_role(
+-            "--files", "a.py", role="code-writer", rewrite=".git/index"
+-        )
+-        self.assertEqual(proc.returncode, 2, proc.stderr)
+-        self.assertIn("範圍待確認", proc.stderr)
+-        self.assertEqual(proc.stdout, COMPLIANT + "\n")
+-        self.assertIsNone(self.records()[-1]["out_of_scope"])
+-
+     def test_empty_prompt_rejected(self):
+         """空指令派工等於沒派工（run 2026-10-03-parked-fixes，使用者裁示「應該要擋空的 prompt」）：
+         b6 空檔、b7 只有空白字元、b8 [邊界] --prompt-file - 且 stdin 為空 → exit 1、未呼叫子程序、未落留痕。"""
+diff --git a/tests/test_test_baseline.py b/tests/test_test_baseline.py
+index ec0064c..dc31552 100644
+--- a/tests/test_test_baseline.py
++++ b/tests/test_test_baseline.py
+@@ -115,34 +115,6 @@ class BaselineScriptTest(RepoCase):
+         path = self.dir / "m"
+         return int(path.read_text().strip()) if path.exists() else 0
+ 
+-    def test_merge_resume_checks_once_per_batch_and_head(self):
+-        cmd = "echo tested >> ran"
+-        for batch in ("parallel-first", "parallel-second"):
+-            result = self.run_script(
+-                "baseline", "--fresh", "--run-id", batch, "--cmd", cmd
+-            )
+-            self.assertEqual(result.returncode, 0, result.stderr)
+-        self.git("checkout", "-qb", "worker")
+-        self.git("commit", "--allow-empty", "-qm", "worker change")
+-        self.git("checkout", "-q", "-")
+-        self.git("merge", "--ff-only", "worker")
+-        for batch, count in (
+-            ("parallel-first", 3),
+-            ("parallel-first", 3),
+-            ("parallel-second", 4),
+-        ):
+-            result = self.run_script(
+-                "check", "--merged-head", "--run-id", batch, "--cmd", cmd
+-            )
+-            self.assertEqual(result.returncode, 0, result.stderr)
+-            self.assertEqual(len((self.dir / "ran").read_text().splitlines()), count)
+-
+-        self.git("commit", "--allow-empty", "-qm", "next merge")
+-        result = self.run_script(
+-            "check", "--merged-head", "--run-id", "parallel-first", "--cmd", cmd
+-        )
+-        self.assertEqual(result.returncode, 0, result.stderr)
+-        self.assertEqual(len((self.dir / "ran").read_text().splitlines()), 5)
+ 
+     def test_baseline_only_intersects_repeated_failure_ids(self):
+         data = self.build_baseline(CMD_NEW_NONREPRODUCIBLE)
+@@ -159,9 +131,7 @@ class BaselineScriptTest(RepoCase):
+         saved = self.read_baseline()["check_observations"][-1]
+         self.assertEqual(saved["key"], "s1")
+         self.assertEqual(saved["cmd"], CMD_STABLE)
+-        self.assertEqual(
+-            saved["observations"][0]["failures"], ["tests/test_broken.py::test_a"]
+-        )
++        self.assertEqual(saved["observations"][0]["failures"], ["tests/test_broken.py::test_a"])
+ 
+     def test_check_blocks_reproducible_new_failure_and_logs(self):
+         self.build_baseline()
+@@ -330,15 +300,7 @@ class BaselineScriptTest(RepoCase):
+     def test_no_head_rejects_baseline(self):
+         with tempfile.TemporaryDirectory() as empty:
+             result = subprocess.run(
+-                [
+-                    sys.executable,
+-                    str(SCRIPT),
+-                    "baseline",
+-                    "--run-id",
+-                    "t",
+-                    "--cmd",
+-                    "exit 0",
+-                ],
++                [sys.executable, str(SCRIPT), "baseline", "--run-id", "t", "--cmd", "exit 0"],
+                 cwd=empty,
+                 capture_output=True,
+                 text=True,
+@@ -421,14 +383,10 @@ class BaselineScriptTest(RepoCase):
+                 result = self.run_script("check", "--cmd", cmd, script=entry)
+                 self.assertEqual(result.returncode, 2, result.stdout)
+                 self.assertIn("test_sample.T.test_b", result.stderr)
+-                self.assertNotIn(
+-                    "(failures=1)", self.read_baseline()["stable_failures"]
+-                )
++                self.assertNotIn("(failures=1)", self.read_baseline()["stable_failures"])
+ 
+     def test_timeout_cleans_child_and_preserves_external_process(self):
+-        external = subprocess.Popen(
+-            [sys.executable, "-c", "import time; time.sleep(10)"]
+-        )
++        external = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"])
+         try:
+             cmd = "sleep 10 & echo $! > run/child.log; wait"
+             (self.dir / "run").mkdir()
+@@ -494,11 +452,7 @@ class BaselineScriptTest(RepoCase):
+         try:
+             start = time.monotonic()
+             result = self.run_script(
+-                "mine",
+-                "--cmd",
+-                shlex.join([sys.executable, "-c", code]),
+-                "--timeout",
+-                "0.4",
++                "mine", "--cmd", shlex.join([sys.executable, "-c", code]), "--timeout", "0.4"
+             )
+             self.assertEqual(result.returncode, 2, result.stdout)
+             self.assertIn("timeout", result.stderr)
+@@ -589,12 +543,7 @@ class VenvMismatchTest(unittest.TestCase):
+ 
+     def test_venv_mismatch(self):
+         for name, venv_dir, cmd, expected in (
+-            (
+-                "dotvenv 存在、cmd 未用 → 回傳名稱",
+-                ".venv",
+-                "python3 -m pytest -q",
+-                ".venv",
+-            ),
++            ("dotvenv 存在、cmd 未用 → 回傳名稱", ".venv", "python3 -m pytest -q", ".venv"),
+             ("dotvenv 存在、cmd 已用", ".venv", ".venv/bin/python3 -m pytest", None),
+             ("無 venv 目錄", None, "python3 -m pytest", None),
+             ("一般 venv 目錄", "venv", "pytest -q", "venv"),
+@@ -614,20 +563,13 @@ class MineSubcommandTest(RepoCase):
+ 
+     def write_baseline(self):
+         (self.dir / "run").mkdir(exist_ok=True)
+-        data = {
+-            "run_id": "t",
+-            "cmd": "exit 0",
+-            "head_sha": "abc",
+-            "stable_failures": [],
+-        }
++        data = {"run_id": "t", "cmd": "exit 0", "head_sha": "abc", "stable_failures": []}
+         (self.dir / "run" / "t.test_baseline.json").write_text(json.dumps(data))
+ 
+     def test_mine_with_test_file_runs_only_that_file(self):
+         """untracked 測試檔存在時，mine 只跑該測試檔（runner 收到的路徑正確）。"""
+         self.write_test("test_foo.py", "")
+-        (self.dir / "main.py").write_text(
+-            "", encoding="utf-8"
+-        )  # 非測試檔不得被餵給 runner
++        (self.dir / "main.py").write_text("", encoding="utf-8")  # 非測試檔不得被餵給 runner
+         sentinel = self.dir / "ran.txt"
+         runner = self.dir / "fake_runner.sh"
+         runner.write_text(f'#!/bin/sh\necho "$@" > {sentinel}\n', encoding="utf-8")
+@@ -648,9 +590,7 @@ class MineSubcommandTest(RepoCase):
+         """D1／strike 已移除：失敗 → exit 2；有 --strike-key ＋既有 baseline 也不寫計數、不落 mine_log。"""
+         self.write_test("test_foo.py", UNIT_FAIL)
+         self.write_baseline()
+-        result = self.run_script(
+-            "mine", "--cmd", UNITTEST_DISCOVER, "--strike-key", "sk1"
+-        )
++        result = self.run_script("mine", "--cmd", UNITTEST_DISCOVER, "--strike-key", "sk1")
+         self.assertEqual(result.returncode, 2, result.stdout)
+         self.assertNotIn("strikes", self.read_baseline())
+         self.assertFalse((self.dir / "run" / "t.mine_log.json").exists())
+@@ -659,9 +599,7 @@ class MineSubcommandTest(RepoCase):
+         """通過：不建立 baseline／mine_log；discover 型 cmd 不把 discover 傳給 unittest；
+         含空白的測試檔名不造成 shell 注入、能真實執行。"""
+         self.write_test("test_a b.py", UNIT_OK)
+-        result = self.run_script(
+-            "mine", "--cmd", UNITTEST_DISCOVER, "--strike-key", "sk1"
+-        )
++        result = self.run_script("mine", "--cmd", UNITTEST_DISCOVER, "--strike-key", "sk1")
+         self.assertEqual(result.returncode, 0, result.stderr)
+         self.assertIn("PASS", result.stdout)
+         self.assertNotIn("discover", result.stderr)
+@@ -682,7 +620,7 @@ class GitChangedFilesTest(RepoCase):
+         p = subprocess.run(
+             [sys.executable, "-c", code], cwd=self.dir, capture_output=True, text=True
+         )
+-        return [line for line in p.stdout.splitlines() if line]
++        return [l for l in p.stdout.splitlines() if l]
+ 
+     def test_rename_takes_new_path_and_deleted_excluded(self):
+         for name in ("old.py", "del.py"):

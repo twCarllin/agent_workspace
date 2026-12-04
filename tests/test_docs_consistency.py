@@ -3,6 +3,7 @@
 執行：python3 -m unittest discover -s tests -v
 檢查對象是 repo 本身的靜態一致性，不跑任何流程。
 """
+
 import re
 import sys
 import unittest
@@ -10,7 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".agent-flow/scripts"))
-from document_inventory import skill_directories, skill_documents
+from document_inventory import skill_directories, skill_documents  # noqa: E402
+
 MD_FILES = (
     skill_documents(ROOT)
     + list((ROOT / ".claude" / "agents").glob("*.md"))
@@ -25,7 +27,9 @@ def read(path):
 
 class HookScriptReferencesTest(unittest.TestCase):
     def test_all_referenced_hook_scripts_exist(self):
-        pattern = re.compile(r"(\.claude/hooks|\.agent-flow/scripts)/([\w.-]+\.(?:py|sh))")
+        pattern = re.compile(
+            r"(\.claude/hooks|\.agent-flow/scripts)/([\w.-]+\.(?:py|sh))"
+        )
         for md in MD_FILES:
             for folder, name in pattern.findall(read(md)):
                 self.assertTrue(
@@ -47,7 +51,8 @@ class SkillReferencesTest(unittest.TestCase):
             for pat in patterns:
                 for name in pat.findall(text):
                     self.assertIn(
-                        name, skill_dirs,
+                        name,
+                        skill_dirs,
                         f"{md.relative_to(ROOT)} 引用了不存在的 skill：{name}",
                     )
 
@@ -58,28 +63,14 @@ class SkillReferencesTest(unittest.TestCase):
             if not m:
                 continue
             for name in re.split(r"[,\s]+", m.group(1).strip()):
-                if name:  # testlint: allow — 空欄位跳過是刻意（split 尾端空字串），非藏斷言
+                if (
+                    name
+                ):  # testlint: allow — 空欄位跳過是刻意（split 尾端空字串），非藏斷言
                     self.assertIn(
-                        name, skill_dirs,
+                        name,
+                        skill_dirs,
                         f"{md.name} frontmatter 引用了不存在的 skill：{name}",
                     )
-
-
-class HelperSubcommandDocsTest(unittest.TestCase):
-    def test_eval_state_subcommands_in_docs_exist(self):
-        """eval-flow skill 列的 helper 子命令必須真的存在於 eval_state.py。
-
-        清單的單一枚舉點自 2026-09-06 起收斂到 references/formats.md
-        （run 2026-09-06-skill-prose-slimming 去重，SKILL.md 改指向句）。"""
-        source = read(ROOT / ".claude" / "hooks" / "eval_state.py")
-        skill = read(ROOT / "skills" / "eval-flow" / "references" / "formats.md")
-        m = re.search(r"eval_state\.py`（`([^）]+)`）", skill)
-        self.assertIsNotNone(m, "eval-flow references/formats.md 找不到 helper 子命令清單")
-        for cmd in m.group(1).split("`／`"):
-            self.assertIn(
-                f'add_parser("{cmd}")', source,
-                f"eval-flow skill 列的子命令 {cmd} 不存在於 eval_state.py",
-            )
 
 
 class RetroIdReferencesTest(unittest.TestCase):
@@ -87,7 +78,8 @@ class RetroIdReferencesTest(unittest.TestCase):
         text = read(ROOT / "retro" / "RETRO.md")
         ids = re.findall(r"^- (R-\d{3}) ", text, re.M)
         self.assertEqual(
-            len(ids), len(set(ids)),
+            len(ids),
+            len(set(ids)),
             f"retro/RETRO.md 的 R-NNN ID 有重號：{ids}",
         )
 
@@ -98,7 +90,8 @@ class RetroIdReferencesTest(unittest.TestCase):
         for md in MD_FILES:
             for ref_id in pattern.findall(read(md)):
                 self.assertIn(
-                    ref_id, defined_ids,
+                    ref_id,
+                    defined_ids,
                     f"{md.relative_to(ROOT)} 引用了不存在的 RETRO ID：{ref_id}",
                 )
 
@@ -108,7 +101,8 @@ class EnvelopeSpecTest(unittest.TestCase):
         """每個 agent 定義都須掛報告信封規範（終行 Self-check），防新增 agent 漏掛。"""
         for md in (ROOT / ".claude" / "agents").glob("*.md"):
             self.assertIn(
-                "Self-check:", read(md),
+                "Self-check:",
+                read(md),
                 f"{md.name} 缺報告信封規範（無 Self-check: 關鍵句）",
             )
 

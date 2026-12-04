@@ -24,6 +24,7 @@
 
 exit 0 = 放行（不驗或驗過）；exit 2 = 信封缺損，stderr 附退件訊息。
 """
+
 import json
 import re
 import sys
@@ -37,6 +38,9 @@ ENVELOPE_AGENTS = {
     "impact-analyzer",
     "usage-analyzer",
     "task-decomposer",
+    "adversarial-verifier",
+    "design-architect",
+    "system-investigator",
 }
 
 STAMP_RE = re.compile(r"^\* _\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(.+\)_\s*$")
@@ -69,7 +73,9 @@ def check_envelope(text, subagent_type):
     if not any(STAMP_RE.match(line) for line in lines[:3]):
         advisory.append("首行戳記行")
 
-    self_check_idxs = [i for i, line in enumerate(lines) if line.startswith("Self-check:")]
+    self_check_idxs = [
+        i for i, line in enumerate(lines) if line.startswith("Self-check:")
+    ]
     if len(self_check_idxs) != 1 or self_check_idxs[0] != len(lines) - 1:
         blocking.append("Self-check 終行")
 
@@ -127,15 +133,20 @@ def main():
         sys.exit(2)
 
     if advisory:
-        print(json.dumps({
-            "hookSpecificOutput": {
-                "hookEventName": "PostToolUse",
-                "additionalContext": (
-                    f"[report-envelope] 警告（{subagent_type}）：缺{'、'.join(advisory)}，"
-                    f"表現層缺項不退件；主 flow 於回報留痕一句。"
-                ),
-            }
-        }, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "additionalContext": (
+                            f"[report-envelope] 警告（{subagent_type}）：缺{'、'.join(advisory)}，"
+                            f"表現層缺項不退件；主 flow 於回報留痕一句。"
+                        ),
+                    }
+                },
+                ensure_ascii=False,
+            )
+        )
         sys.exit(0)
 
     sys.exit(0)

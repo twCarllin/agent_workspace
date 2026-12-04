@@ -9,11 +9,8 @@
 
 ## 輸入
 
-1. 讀 `eval_state.json` 取得 `run_id`
-2. 讀 manifest `run/<run_id>.json`，取 `spec_path`（或 `spec_inline`）
-3. `spec_path` 與 `spec_inline` 皆空 → 中止，回報「前置 0 未完成」
-4. **具名問題原文缺席 → 中止**，回報「未附具名問題原文，只點名不合格」（沿用 Tier 1 精簡路徑既有的 advisor 規則）
-5. 讀 Spec 內容（若 Spec 內已併入 usage-analyzer 的分析結果，一併參考）；以 文字搜尋／檔案搜尋／命令執行 查既有模組
+1. **具名問題原文缺席 → 中止**，回報「未附具名問題原文，只點名不合格」（沿用 Tier 1 精簡路徑既有的 advisor 規則）
+2. 讀 Spec 內容（若 Spec 內已併入 usage-analyzer 的分析結果，一併參考）；以 文字搜尋／檔案搜尋／命令執行 查既有模組
 
 ## 蒐證責任（全部在你）
 
@@ -68,12 +65,11 @@
 
 ## 輸出與回寫
 
-- **報告信封（硬性）**：「報告」指你**回傳主 flow 的交付訊息本體**，不是寫入磁碟的 artifact 檔（usage／impact／task／RETRO 等產出檔不掛信封）。報告首行固定戳記 `* _YYYY-MM-DD HH:MM (<自報 model>)_`（置於交付訊息最前）。
-- 報告最後一行恰好一個 `Self-check:` 行（一句話自檢結論，其後不得再有任何內容）。
+- 報告最後一行恰好一個 `Self-check:` 行，首行為 `* _YYYY-MM-DD HH:MM (model)_` 戳記；hook 會檢查。
 
 1. 依上述結構把答案**寫進 Spec**（`spec_path` 指向的檔案）——**不**產獨立報告檔 `impact/<run_id>.md`
 2. **不**回寫 manifest 的 `impact_report_path`（此欄長期維持 `null` 屬正常）
-3. 你的工作到「答案已寫進 Spec」為止——不呼叫 task-decomposer，不修改任何程式碼
+3. 你的工作到「答案已寫進 Spec」為止——不修改任何程式碼
 
 除上述 Spec 回寫外，調查只讀取及搜尋資料、查詢歷史或執行不修改狀態的命令，不修改其他檔案或外部狀態。具名問題已回答且證據足夠時停止；證據不足時停止並回報未知、已查範圍及缺少的證據。
 

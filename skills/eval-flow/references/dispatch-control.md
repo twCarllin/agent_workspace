@@ -29,7 +29,7 @@ writer 派工前，先依 [實作與 staging 的批次規則](writing.md) 決定
   - 換 session 前確認舊 writer 已結束或停止寫入，保留既有修改、修正次數與審查狀態；換 session 不重置修正上限或 gate。writer 與 reviewer 仍須由不同 agent 擔任。
 - **信封驗收內建**：script 以 `report_envelope_check.check_envelope` 判定（單一出處），blocking／advisory 處置同 PostToolUse hook（該 hook 仍掛在 `Agent` 工具路徑上）
 - **權限**：CLI 相容模式與原生工具的執行前提見目前 harness 適配層；目前 session 必須已授權該模式。CLI 派工為前景子程序
-- **留痕**：每次派工 append `run/<run_id>.dispatch.jsonl`（格式見 `SKILL.md「資料格式與操作規則」`），`token_usage.py` 收尾時併入用量；gate 7 對命令工具派工指令同樣生效（見 `SKILL.md「Gate 的硬性執行」`）
+- **留痕**：每次派工 append `run/<run_id>.dispatch.jsonl`，`token_usage.py` 收尾時併入用量；gate 7 對命令工具派工指令同樣生效（見 `SKILL.md「Gate 的硬性執行」`）
 - **範圍外**：parallel-run／[P] fan-out 使用獨立 Git worktree 與各 harness 的隔離執行方式；不能用背景旗標代替隔離
 
 ## 派工上下文（所有角色與入口共用）

@@ -177,7 +177,7 @@ class RepoRootRejectionTest(unittest.TestCase):
                         "developer_instructions"
                     ]
                 )
-                self.assertIn(f'harness: "{harness}"', entry)
+                self.assertIn(f"{harness.upper()}_ADAPTER.md", entry)
                 self.assertTrue((root / ".agents/skills/eval-flow/SKILL.md").is_file())
                 self.assertTrue(
                     harness != "claude"

@@ -180,10 +180,8 @@ class HarnessInstallTest(unittest.TestCase):
                             (project / ".codex/config.toml").read_text()
                         )["developer_instructions"]
                     )
-                    self.assertIn(f'harness: "{side}"', text)
-                    self.assertIn(
-                        "PRACTICES.md" if side == "claude" else "ROUTER.md", text
-                    )
+                    self.assertIn(f"{side.upper()}_ADAPTER.md", text)
+                    self.assertIn("ROUTER.md", text)
                     settings = json.loads(
                         (
                             project
@@ -306,7 +304,7 @@ class HarnessInstallTest(unittest.TestCase):
             local = (project / "CLAUDE.local.md").read_text()
             self.assertTrue(local.startswith("Personal note\n"))
             self.assertEqual(local.count(marker), 1)
-            self.assertIn('harness: "claude"', local)
+            self.assertIn("CLAUDE_ADAPTER.md", local)
             self.install(project, "--harness", "claude")
             self.assertEqual((project / "CLAUDE.local.md").read_text(), local)
             self.assertEqual(
@@ -322,13 +320,15 @@ class HarnessInstallTest(unittest.TestCase):
             self.assertEqual(
                 installer.exclude_target(project), project / ".git/info/exclude"
             )
+            entry = project / "CLAUDE.md"
+            entry.write_text("Project rule\n")
             installer.instructions(project, "claude", repo_mode=True)
-            self.assertIn('harness: "claude"', (project / "CLAUDE.md").read_text())
+            self.assertEqual(entry.read_text(), "Project rule\n")
             self.assertFalse((project / "CLAUDE.local.md").exists())
             installer.instructions(project, "claude", repo_mode=False)
-            self.assertEqual((project / "CLAUDE.md").read_text(), "")
+            self.assertEqual(entry.read_text(), "Project rule\n")
             self.assertIn(
-                'harness: "claude"', (project / "CLAUDE.local.md").read_text()
+                "CLAUDE_ADAPTER.md", (project / "CLAUDE.local.md").read_text()
             )
 
     def test_failed_finalize_restores_exclude_and_hook(self):
@@ -548,7 +548,7 @@ class HarnessInstallTest(unittest.TestCase):
             notes = data["developer_instructions"]
             self.assertTrue(notes.startswith("Team rule"))
             self.assertEqual(notes.count(marker), 1)
-            self.assertIn('harness: "codex"', notes)
+            self.assertIn("CODEX_ADAPTER.md", notes)
             self.assertEqual(
                 (data["model"], data["sandbox_mode"], data["agents"]["max_threads"]),
                 ("m", "read-only", 2),
@@ -596,8 +596,10 @@ class HarnessInstallTest(unittest.TestCase):
     def test_codex_repo_mode_keeps_agents_md(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
+            entry = project / "AGENTS.md"
+            entry.write_text("Project rule\n")
             installer.instructions(project, "codex", repo_mode=True)
-            self.assertIn('harness: "codex"', (project / "AGENTS.md").read_text())
+            self.assertEqual(entry.read_text(), "Project rule\n")
             self.assertFalse((project / ".codex/config.toml").exists())
 
     def test_generated_roles_share_body_and_models(self):

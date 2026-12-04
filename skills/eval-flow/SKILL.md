@@ -5,18 +5,18 @@ description: Tier 1／2 實作流程。新 Tier 1 依授權開始、自選方法
 
 # Eval Flow（Tier 1／2 執行細節）
 
-本入口保留共用控制與步驟導覽。**開始當前階段前，必須完整讀取該階段的必讀文件**；不得只讀標題或以摘要代替規則。只載入目前階段，不預設讀所有 references。同階段文件已完整讀取且規則仍在 context 時沿用；context 遺失或文件變更才重載。標 `（R-NNN）` 的規則修改前，先讀 `retro/RETRO.md` 對應條目。寫流程文件時查 `references/glossary.md`；執行 run 不需載入術語表。
+本入口保留共用控制與步驟導覽。**開始當前階段前，必須完整讀取該階段的必讀文件**；不得只讀標題或以摘要代替規則。只載入目前階段，不預設讀所有 references。同階段文件已完整讀取且規則仍在 context 時沿用；context 遺失或文件變更才重載。標 `（R-NNN）` 的規則修改前，先讀 `retro/RETRO.md` 對應條目。
 
 使用者明示 full-send 工程決策委託時，先讀 [Full-send](references/decision-readiness.md#full-send單次任務的工程決策委託)，依既有任務授權自行裁決與交付；必要 gate 保持。
 
 ## 路徑選擇
 
-新 Tier 1／2 manifest 記目前 `harness` 與 `evidence_schema: 2`。新 adaptive Tier 1 直接讀 `references/tier1.md`；Tier 2、舊 run、跨 harness 操作才讀 `.agent-flow/HARNESS.md`。實際產碼、派工或品質爭議才讀 `.agent-flow/PRACTICES.md` 的適用節。派工輸入含目標、背景、限制與完成條件。
+新 adaptive Tier 1 直接讀 `references/tier1.md`；Tier 2、舊 run、跨 harness 操作才讀 `.agent-flow/HARNESS.md`。實際產碼、派工或品質爭議才讀 `.agent-flow/PRACTICES.md` 的適用節。派工輸入含目標、背景、限制與完成條件。
 
 | Router 判定 | 必讀文件與時機 |
 |---|---|
 | Tier 1 | 初始化前必讀 [Tier 1 路徑](references/tier1.md)，依政策開始與交付 |
-| Tier 2 | 初始化前必讀 [Tier 2 前置](references/tier2-prep.md)，依原順序完成前置與 HITL gate 後進循環 |
+| Tier 2 | 初始化前必讀 [Tier 2 前置](references/tier2-prep.md) |
 | Tier B／Hotfix／併發／[P] fan-out | 進入適用特殊路徑前必讀 [特殊路徑](references/rare-paths.md) |
 
 ## 共用：進場檢查（全 tier，執行任何步驟之前）
@@ -35,9 +35,7 @@ Tier 1／2 在接手與準備收尾時，預設依 `.agent-flow/FLOW_CLI.md`「�
 
 ## Tier 2 完整路徑
 
-前置開始前必讀 [Tier 2 前置](references/tier2-prep.md)。模型由 agent 定義承載，見下方「Model 指派原則」。
-
-依前置文件順序完成；**HITL gate 未過不可進入循環**。前置完成後進入下方 Tier 2 與舊 Tier 1 的共用循環。
+前置開始前必讀 [Tier 2 前置](references/tier2-prep.md)。
 
 ## 循環（Tier 2 與舊 Tier 1）
 
@@ -65,7 +63,7 @@ Tier 1／2 在接手與準備收尾時，預設依 `.agent-flow/FLOW_CLI.md`「�
 | step 3–4 | [獨立檢核與處置](references/review.md)；step 3 派獨立審查前再讀 `.agent-flow/REVIEW_PACKET.md` |
 | step 5–7 | [測試、收尾與回顧](references/testing-finish.md)；step 5 載入 test-strategy，step 6 讀 `.agent-flow/FLOW_CLI.md`「收尾」節 |
 
-以上文件保留實際步驟 1–7 的單一規則枚舉。在本循環中不可因根入口僅有導覽而跳過適用的知識／契約前置、獨立審查、引文核實、四類升級、修正上限、step 5 與 commit gate。需要獨立審查時，**寫的人 ≠ 審的人**，資料包 ready 與快取命中均不代表審查通過。
+需要獨立審查時，**寫的人 ≠ 審的人**，資料包 ready 與快取命中均不代表審查通過。
 
 ## 派工機制（headless CLI；規則為單一枚舉點）
 
@@ -77,11 +75,7 @@ Tier 1／2 在接手與準備收尾時，預設依 `.agent-flow/FLOW_CLI.md`「�
 
 ## Model 指派原則
 
-模型設定或派工選擇時，必讀 [派工與證據控制](references/dispatch-control.md) 同名節；可執行設定的唯一來源是 `.agent-flow/harnesses/models.json`，不同平台不共用模型 ID。
-
-## Subagent 呼叫原則（省 token）
-
-派工前必讀 [派工與證據控制](references/dispatch-control.md) 同名節；不自行推定 auto-mode，也不因背景執行略過 HITL。
+模型設定或派工選擇時，必讀 [派工與證據控制](references/dispatch-control.md) 同名節。
 
 ## 主 flow 憑據紀律（回報必附證據）
 
@@ -89,19 +83,15 @@ Tier 1／2 在接手與準備收尾時，預設依 `.agent-flow/FLOW_CLI.md`「�
 
 ## 資料格式與操作規則
 
-Tier 2、舊 run 或新 Tier 1 須手動操作狀態欄位時，讀 [資料格式](references/formats.md) 的適用節；派工時再讀 [派工與證據控制](references/dispatch-control.md)。一律用 `eval_state.py` helper，不手動 Edit 狀態；首輪 set-review 與 checked-by 按原規則記錄，不由資料包自填通過。新 Tier 1 的標準命令與順序在 `references/tier1.md`。
+Tier 2、舊 run 或新 Tier 1 須手動操作狀態欄位時，讀 [資料格式](references/formats.md) 的適用節；派工時再讀 [派工與證據控制](references/dispatch-control.md)。一律用 `eval_state.py` helper，不手動 Edit 狀態。新 Tier 1 的標準命令與順序在 `references/tier1.md`。
 
 ## Gate 的硬性執行（hook）
 
-遭 gate 攔截時必讀 [Gate 規則](references/gates.md)。不能用快取或資料包繞過證據。
+遭 gate 攔截時，gate 規則以 PreToolUse hook 的 stderr 訊息為準（`.agent-flow/scripts/eval_gates.py`）。
 
 ## 效率與驗證重用
 
-修正重審或請求 `--reuse` 時，必讀 [增量審查與驗證重用](references/efficiency.md)。首輪仍完整獨立審查，過期證據不可重用。
-
-## 中斷恢復（Resume）
-
-中斷續跑時必讀 eval-flow-resume skill，按 manifest／eval_state 與實際憑據對賬，不靠記憶。ready_to_commit 核對實際 commit 後接續 finalize。
+修正重審或請求 `--reuse` 時，必讀 [增量審查與驗證重用](references/efficiency.md)。
 
 ## 其他路徑
 
@@ -116,8 +106,6 @@ Tier 2、舊 run 或新 Tier 1 須手動操作狀態欄位時，讀 [資料格�
 使用者明確宣告緊急（線上事故／資損進行中）時，讀 `.agents/skills/eval-flow/references/rare-paths.md` 取得完整通道（止血、精簡溯源、commit、補債、欠帳 gate）。
 
 ## 單一 run 原則與併發（worktree 隔離）
-
-需要併發或插單前，依「其他路徑」入口讀隔離與裁決規則。
 
 ## Tier 2 [P] fan-out（worktree 並行）
 

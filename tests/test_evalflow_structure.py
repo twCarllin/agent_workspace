@@ -25,27 +25,26 @@ TIER2_PREP = ROOT / "skills" / "eval-flow" / "references" / "tier2-prep.md"
 REFERENCED_ANCHORS = (
     ("## 路徑選擇", "本檔導覽的單一枚舉點"),
     ("## 共用：進場檢查", "Tier 1 第 1 點與 tier2-prep.md 前置 0 都指向它"),
-    ("## Tier 1 精簡路徑", "CLAUDE.md、parallel-run、formats.md"),
+    ("## Tier 1 精簡路徑", "CLAUDE.md、parallel-run"),
     ("## Tier 2 完整路徑", "CLAUDE.md"),
     (
         "## 循環",
         "retro.md／task-verifier.md／test-strategy／formats.md／hooks 以 step N 引用",
     ),
-    ("## 派工機制", "CLAUDE.md、MODEL_POLICY.md、formats.md"),
+    ("## 派工機制", "CLAUDE.md、MODEL_POLICY.md"),
     ("## Model 指派原則", "MODEL_POLICY.md"),
     ("## 主 flow 憑據紀律", "dispatch.py、report_envelope_check.py"),
     ("## 單一 run 原則與併發", "parallel-run"),
     ("## Tier B Bootstrap 路徑", "CLAUDE.md"),
     ("## Tier 2 [P] fan-out", "task-decomposition"),
-    ("## 前置 0：初始化", "formats.md、eval-flow-resume"),
+    ("## 前置 0：初始化", "eval-flow-resume"),
     ("## 具名問題觸發", "循環 step 6 子項②"),
-    ("## 前置 1：分拆 task", "formats.md、eval-flow-resume、task-decomposer"),
-    ("## HITL gate", "formats.md"),
+    ("## 前置 1：分拆 task", "eval-flow-resume、task-decomposer"),
     ("**auto-mode 定義**", "parallel-run 步驟 4"),
-    ("4. **主 flow 直寫捷徑", "formats.md 的 executor_notes 欄"),
+    ("4. **主 flow 直寫捷徑", "MODEL_POLICY.md、eval_gates.py"),
     (
         "- ②**冷溯源檔的進版控範圍**",
-        "eval-flow-resume／parallel-run／test-strategy／gates.md／formats.md 皆引用「step 6 子項②」",
+        "eval-flow-resume／parallel-run／test-strategy 皆引用「step 6 子項②」",
     ),
 )
 
@@ -62,8 +61,10 @@ def read(path):
 def section(text, start_head, end_head):
     """取 [start_head, end_head) 之間的行（含 start_head 行）。"""
     lines = text.splitlines()
-    i = next(n for n, l in enumerate(lines) if l.startswith(start_head))
-    j = next(n for n, l in enumerate(lines[i + 1 :], i + 1) if l.startswith(end_head))
+    i = next(n for n, line in enumerate(lines) if line.startswith(start_head))
+    j = next(
+        n for n, line in enumerate(lines[i + 1 :], i + 1) if line.startswith(end_head)
+    )
     return lines[i:j]
 
 
@@ -127,7 +128,7 @@ class MandatoryDeliveryTest(unittest.TestCase):
         for p, expected in zip(stages, ({1, 2}, {3, 4}, {5, 6, 7})):
             numbers = [
                 int(m.group(1))
-                for m in (STEP_HEAD.match(l) for l in read(p).splitlines())
+                for m in (STEP_HEAD.match(line) for line in read(p).splitlines())
                 if m
             ]
             self.assertEqual(set(numbers), expected)
@@ -145,7 +146,6 @@ class MandatoryDeliveryTest(unittest.TestCase):
             "**引文核實（重裁不限 🔴）**",
             "**機械退件門檻**",
             "**冷溯源檔的進版控範圍**",
-            "**`Run-Id: <run_id>` trailer 是硬要求**",
             "**`[憑據:step5]` 條目在本步收口**",
             "**intent gate（不可鬆）**",
             "**無人看管的 session（headless）不得自行確認**",
@@ -174,11 +174,11 @@ class CycleChecklistTest(unittest.TestCase):
         """checklist 與步驟標題是同一枚舉的兩份副本（R-007）——以本測試代替人工同步。"""
         cycle = section(read(SKILL), CYCLE_HEAD, NEXT_AFTER_CYCLE)
         real_steps = "\n".join(read(p) for p in stage_references(SKILL))
-        checklist = [CHECKLIST_LINE.match(l) for l in cycle]
+        checklist = [CHECKLIST_LINE.match(line) for line in cycle]
         checklist = [m for m in checklist if m]
         heads = {
             int(m.group(1)): m.group(2)
-            for m in (STEP_HEAD.match(l) for l in real_steps.splitlines())
+            for m in (STEP_HEAD.match(line) for line in real_steps.splitlines())
             if m
         }
 
@@ -190,8 +190,8 @@ class CycleChecklistTest(unittest.TestCase):
 
         # DoD 字面要求 checklist 放在 fenced code block 內（才能整塊複製進回報，
         # 且 prose lint 的日期／術語掃描會跳過 fence）——此斷言守護該字面要求。
-        fences = [i for i, l in enumerate(cycle) if l.startswith("```")]
-        idx = [i for i, l in enumerate(cycle) if CHECKLIST_LINE.match(l)]
+        fences = [i for i, line in enumerate(cycle) if line.startswith("```")]
+        idx = [i for i, line in enumerate(cycle) if CHECKLIST_LINE.match(line)]
         self.assertGreaterEqual(
             len(fences),
             2,

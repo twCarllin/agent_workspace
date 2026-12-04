@@ -157,6 +157,13 @@ def instructions(target, harness, repo_mode=False):
     path = target / ("AGENTS.md" if harness == "codex" else "CLAUDE.md")
     marker = f"<!-- agent-workspace {harness} instructions -->"
     end_marker = f"<!-- /agent-workspace {harness} instructions -->"
+    if repo_mode:
+        if path.exists():
+            existing = path.read_text()
+            updated = _without_section(existing, marker, end_marker)
+            if updated != existing:
+                path.write_text(updated)
+        return
     if harness == "codex":
         block = f"""{marker}
 ## Eval Flow
@@ -164,7 +171,6 @@ def instructions(target, harness, repo_mode=False):
 Read and follow `.agent-flow/WORK_RULES.md` before starting work.
 
 For implementation, read `.agent-flow/ROUTER.md` and load the selected `.agents/skills/<name>/SKILL.md`. Diagnose bugs first; resume interrupted runs with eval-flow-resume. Pure questions do not start a run.
-New Tier 1/2 manifests use `harness: "codex"` and `evidence_schema: 2`.
 Use the selected skill for verification, review, and completion. Read `.agent-flow/CODEX_ADAPTER.md` for Codex-specific operations. Preserve project instructions and current session permissions.
 {end_marker}"""
     else:
@@ -173,11 +179,9 @@ Use the selected skill for verification, review, and completion. Read `.agent-fl
 
 Read and follow `.agent-flow/WORK_RULES.md` before starting work.
 
-Read `.agent-flow/HARNESS.md`, `.agent-flow/{harness.upper()}_ADAPTER.md`, and `.agent-flow/PRACTICES.md`.
+Read `.agent-flow/PRACTICES.md`. Before using the Agent tool, worktrees, or dispatch.py, read `.agent-flow/{harness.upper()}_ADAPTER.md`.
 For implementation, read `.agent-flow/ROUTER.md`, then load only the selected `.agents/skills/<name>/SKILL.md`. Diagnose bugs before routing; use eval-flow-resume for an interrupted run.
-Tier 0 follows `.agent-flow/ROUTER.md`: complete applicable verification, confirm classification, record the Tier 0 log, stage only this change, and commit directly; do not push automatically.
-For Tier 1/2 only: New Tier 1/2 manifests use `harness: "{harness}"` and `evidence_schema: 2`. Keep actual verification evidence and independent review evidence when required. Run the final verification with `python3 .agent-flow/scripts/run_verify.py --run-id <id> --cmd "<project test command>"`; prepare, commit with Run-Id, then finalize with run_commit.py.
-Use the matching role, with goal, context, constraints, and done conditions. Respect project instructions and current session permissions.
+Do not push automatically. Dispatch roles with goal, context, constraints, and done conditions.
 Write experience memories as condition → action; never store a bare verdict such as "X is unstable" as a reason not to act. When the session start notice lists memory candidates, run `python3 .agent-flow/scripts/memory_prune.py`, read each candidate, merge any still-valid condition → action into a durable memory, then archive only the reviewed files with `--apply <file>...`.
 {end_marker}"""
     existing = path.read_text() if path.exists() else ""

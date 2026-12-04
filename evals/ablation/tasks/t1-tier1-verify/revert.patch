@@ -1,0 +1,414 @@
+diff --git a/.agent-flow/scripts/flow.py b/.agent-flow/scripts/flow.py
+index 06a8fca..5180574 100644
+--- a/.agent-flow/scripts/flow.py
++++ b/.agent-flow/scripts/flow.py
+@@ -206,10 +206,7 @@ def status(run_id=None):
+     full_runs = [c for c in commands if c.get("scope") == "full"]
+     full_suite = full_runs[-1].get("exit_code") if full_runs else None
+     pending_manual = [
+-        dict(
+-            item=item_id,
+-            steps=result["observed_evidence"][len("pending-manual:") :].strip(),
+-        )
++        dict(item=item_id, steps=result["observed_evidence"][len("pending-manual:"):].strip())
+         for item_id, result in sorted((manifest.get("item_results") or {}).items())
+         if str(result.get("observed_evidence", "")).startswith("pending-manual:")
+     ]
+@@ -262,28 +259,6 @@ def status(run_id=None):
+     )
+ 
+ 
+-def tier1_verification_hint(manifest):
+-    """Historical commands are choices for the caller, never coverage evidence."""
+-    candidates = list(
+-        dict.fromkeys(
+-            record["command"]
+-            for record in manifest.get("verification_commands", [])
+-            if record.get("exit_code") == 0
+-            and record.get("scope") == "related"
+-            and isinstance(record.get("command"), str)
+-            and record["command"].strip()
+-            and record["command"].strip()
+-            != str(manifest.get("test_command", "")).strip()
+-        )
+-    )
+-    return (
+-        "Tier 1 需要明確的 --verify-command；請核對目前修改的相關驗證涵蓋範圍。"
+-        "舊成功與 scope=related 不代表涵蓋全部修改；確認可重用後才明確加 --reuse，"
+-        "由 run_verify 核對命令、快照與環境。候選命令（可能已過期）："
+-        + json.dumps(candidates, ensure_ascii=False)
+-    )
+-
+-
+ def next_step(run_id=None):
+     path, manifest = select_run(run_id)
+     run_id = manifest["run_id"]
+@@ -374,10 +349,6 @@ def next_step(run_id=None):
+     try:
+         run_evidence.validate_evidence_snapshot(manifest, path)
+     except flow_rules.RuleViolation as error:
+-        if manifest.get("tier") in (1, "1"):
+-            return advise(
+-                "verify", tier1_verification_hint(manifest), blockers=[str(error)]
+-            )
+         command = manifest.get("test_command")
+         argv = (
+             [
+@@ -516,15 +487,7 @@ def finish(args):
+                         "eval_state run_id mismatch; cannot verify or archive another run"
+                     )
+                 validate_tasks(state, str(hot))
+-            command = args.verify_command
+-            if manifest.get("tier") in (1, "1"):
+-                if not isinstance(command, str) or not command.strip():
+-                    raise ValueError(
+-                        "outcome=blocked reason=verify_command_required; "
+-                        + tier1_verification_hint(manifest)
+-                    )
+-            else:
+-                command = command or manifest.get("test_command")
++            command = args.verify_command or manifest.get("test_command")
+             if not isinstance(command, str) or not command.strip():
+                 raise ValueError("provide --verify-command or manifest test_command")
+             # Review evidence is checked before spending time on full verification.
+@@ -610,10 +573,7 @@ def main(argv=None):
+     end.add_argument("--run-id", required=True)
+     end.add_argument("--message", required=True)
+     end.add_argument("--files", nargs="+")
+-    end.add_argument(
+-        "--verify-command",
+-        help="Explicit verification command; required for Tier 1 verification",
+-    )
++    end.add_argument("--verify-command")
+     end.add_argument("--push", action="store_true")
+     end.add_argument("--reuse", action="store_true")
+     end.add_argument(
+diff --git a/tests/test_flow_cli.py b/tests/test_flow_cli.py
+index b44690c..e04a754 100644
+--- a/tests/test_flow_cli.py
++++ b/tests/test_flow_cli.py
+@@ -188,17 +188,9 @@ class FlowCliTest(unittest.TestCase):
+         result = self.cli("next", "--run-id", "r1")
+         value = json.loads(result.stdout)
+         self.assertEqual(value["action"], "verify")
+-        self.assertIsNone(value["command"])
++        self.assertIn("--reuse", value["command"])
+         verify = self.cli(
+-            "finish",
+-            "--run-id",
+-            "r1",
+-            "--message",
+-            "x",
+-            "--files",
+-            "code.py",
+-            "--verify-command",
+-            "python3 -c pass",
++            "finish", "--run-id", "r1", "--message", "x", "--files", "code.py"
+         )
+         self.assertEqual(verify.returncode, 0, verify.stderr)
+         self.manifest = self.read_manifest()
+@@ -281,17 +273,7 @@ class FlowCliTest(unittest.TestCase):
+         value = json.loads(self.cli("next", "--run-id", "r1").stdout)
+         self.assertEqual(value["action"], "verify")
+         verify = subprocess.run(
+-            [
+-                sys.executable,
+-                str(CLI.parent / "run_verify.py"),
+-                "--run-id",
+-                "r1",
+-                "--cmd",
+-                "python3 -c pass",
+-            ],
+-            cwd=self.repo,
+-            capture_output=True,
+-            text=True,
++            value["command"], cwd=self.repo, capture_output=True, text=True
+         )
+         self.assertEqual(verify.returncode, 0, verify.stderr)
+         self.assertEqual(
+@@ -453,79 +435,10 @@ class FlowCliTest(unittest.TestCase):
+         self.assertEqual(second.returncode, 0, second.stderr)
+         self.assertEqual(second.stdout.strip(), "無需建立連結")
+ 
+-    def test_tier1_missing_command_never_starts_manifest_test(self):
+-        command = "python3 -c \"from pathlib import Path; Path('run/started').touch()\""
+-        for tier, policy in ((1, None), ("1", "adaptive-v1")):
+-            for extra in ((), ("--verify-command", ""), ("--verify-command", "   ")):
+-                with self.subTest(tier=tier, extra=extra):
+-                    self.manifest.update(tier=tier, test_command=command)
+-                    if policy:
+-                        self.manifest["tier1_policy"] = policy
+-                    self.save()
+-                    before = self.git("rev-parse", "HEAD")
+-                    result = self.finish(*extra)
+-                    self.assertEqual(
+-                        result.returncode, 2, result.stdout + result.stderr
+-                    )
+-                    self.assertIn("verify_command_required", result.stderr)
+-                    self.assertIn("--verify-command", result.stderr)
+-                    self.assertFalse((self.repo / "run/started").exists())
+-                    self.assertNotIn("verification_commands", self.read_manifest())
+-                    self.assertEqual(before, self.git("rev-parse", "HEAD"))
+-
+-    def test_next_and_missing_command_offer_only_untrusted_related_candidates(self):
+-        candidate = "python3 -c 'print(123)'"
+-        self.manifest["verification_commands"] = [
+-            dict(command=candidate, scope="related", exit_code=0),
+-            dict(command=candidate, scope="related", exit_code=0),
+-            dict(command="failed-command", scope="related", exit_code=7),
+-            dict(command=self.manifest["test_command"], scope="related", exit_code=0),
+-            dict(command="full-command", scope="full", exit_code=0),
+-        ]
+-        self.save()
+-        before = (self.repo / "run/r1.json").read_bytes()
+-        result = self.cli("next", "--run-id", "r1")
+-        value = json.loads(result.stdout)
+-        self.assertEqual(value["action"], "verify")
+-        self.assertIsNone(value["command"])
+-        self.assertEqual(before, (self.repo / "run/r1.json").read_bytes())
+-        blocked = self.finish()
+-        self.assertEqual(blocked.returncode, 2)
+-        for hint in (value["reason"], blocked.stderr):
+-            self.assertIn(candidate, hint)
+-            self.assertEqual(hint.count(candidate), 1)
+-            self.assertNotIn("failed-command", hint)
+-            self.assertNotIn("full-command", hint)
+-            self.assertNotIn(self.manifest["test_command"], hint)
+-            self.assertIn("--reuse", hint)
+-            self.assertIn("scope=related", hint)
+-            self.assertIn("目前修改", hint)
+-        self.assertEqual(
+-            self.read_manifest()["verification_commands"],
+-            self.manifest["verification_commands"],
+-        )
+-        # The same missing snapshot still recommends the full default for Tier 2.
+-        self.manifest["tier"] = 2
+-        self.save()
+-        (self.repo / "eval_state.json").write_text(
+-            json.dumps(dict(run_id="r1", sub_tasks=[dict(id=1, status="passed")]))
+-        )
+-        value = json.loads(self.cli("next", "--run-id", "r1").stdout)
+-        self.assertEqual(value["action"], "verify")
+-        self.assertIn(self.manifest["test_command"], value["command"])
+-        self.assertIn("--reuse", value["command"])
+-
+     def test_finish_real_verify_prepare_commit_finalize(self):
+-        self.manifest["test_command"] = "python3 -c 'raise SystemExit(9)'"
+-        self.save()
+-        command = (
+-            "python3 -c \"from pathlib import Path; Path('run/explicit').touch()\""
+-        )
+-        result = self.finish("--verify-command", command)
++        result = self.finish()
+         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+-        self.assertTrue((self.repo / "run/explicit").exists())
+         manifest = self.read_manifest()
+-        self.assertEqual(manifest["verification_commands"][-1]["command"], command)
+         self.assertEqual(manifest["status"], "completed")
+         self.assertEqual(manifest["commit_sha"], self.git("rev-parse", "HEAD"))
+         self.assertEqual(manifest["verification_commands"][-1]["exit_code"], 0)
+@@ -557,7 +470,7 @@ class FlowCliTest(unittest.TestCase):
+             text=True,
+         )
+         self.assertEqual(first.returncode, 0, first.stderr)
+-        result = self.finish("--verify-command", command, "--reuse")
++        result = self.finish("--reuse")
+         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+         self.assertEqual((self.repo / "run/counter").read_text(), "1")
+         self.assertTrue(self.read_manifest()["verification_commands"][-1]["reused"])
+@@ -577,13 +490,11 @@ class FlowCliTest(unittest.TestCase):
+             text=True,
+         )
+         self.assertEqual(first.returncode, 0, first.stderr)
+-        blocked = self.finish("--verify-command", command)
++        blocked = self.finish()
+         self.assertEqual(blocked.returncode, 2, blocked.stderr + blocked.stdout)
+         self.assertIn("rerun_reason_required", blocked.stderr)
+         self.assertEqual((self.repo / "run/counter").read_text(), "1")
+-        result = self.finish(
+-            "--verify-command", command, "--rerun-reason", "evidence_refresh"
+-        )
++        result = self.finish("--rerun-reason", "evidence_refresh")
+         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+         self.assertEqual((self.repo / "run/counter").read_text(), "2")
+         self.assertTrue(self.read_manifest()["verification_commands"][-1]["executed"])
+@@ -614,9 +525,7 @@ class FlowCliTest(unittest.TestCase):
+         self.assertEqual(first.returncode, 0, first.stderr)
+         before = self.git("rev-parse", "HEAD")
+         (self.repo / "run/external_exit").write_text("7")
+-        result = self.finish(
+-            "--verify-command", command, "--rerun-reason", "environment_changed"
+-        )
++        result = self.finish("--rerun-reason", "environment_changed")
+         self.assertNotEqual(result.returncode, 0)
+         self.assertEqual(
+             self.read_manifest()["verification_commands"][-1]["exit_code"], 7
+@@ -627,7 +536,7 @@ class FlowCliTest(unittest.TestCase):
+         self.manifest["verify_passed"] = False
+         self.save()
+         before = self.git("rev-parse", "HEAD")
+-        result = self.finish("--verify-command", "python3 -c pass")
++        result = self.finish()
+         self.assertNotEqual(result.returncode, 0)
+         self.assertEqual(before, self.git("rev-parse", "HEAD"))
+         self.assertNotIn("verification_commands", self.read_manifest())
+@@ -735,9 +644,7 @@ class FlowCliTest(unittest.TestCase):
+         self.assertEqual(lock.read_text(), "another process")
+ 
+     def test_resume_finalize_does_not_commit_again(self):
+-        self.assertEqual(
+-            self.finish("--verify-command", "python3 -c pass").returncode, 0
+-        )
++        self.assertEqual(self.finish().returncode, 0)
+         manifest = self.read_manifest()
+         manifest["status"] = "ready_to_commit"
+         manifest.pop("commit_sha")
+@@ -751,9 +658,7 @@ class FlowCliTest(unittest.TestCase):
+     def test_initial_commit_finish(self):
+         # New repository with staged code and no HEAD exercises prepare's null parent.
+         subprocess.run(["git", "update-ref", "-d", "HEAD"], cwd=self.repo, check=True)
+-        result = self.finish(
+-            "--files", ".gitignore", "code.py", "--verify-command", "python3 -c pass"
+-        )
++        result = self.finish("--files", ".gitignore", "code.py")
+         self.assertEqual(result.returncode, 0, result.stderr)
+         self.assertIsNone(self.read_manifest()["pre_commit_head"])
+ 
+@@ -802,15 +707,13 @@ class FlowCliTest(unittest.TestCase):
+         )
+         hook.chmod(0o755)
+         before = self.git("rev-parse", "HEAD")
+-        result = self.finish("--verify-command", "python3 -c pass")
++        result = self.finish()
+         self.assertEqual(result.returncode, 2)
+         self.assertIn("hook-rejected", result.stderr)
+         self.assertEqual(before, self.git("rev-parse", "HEAD"))
+         self.assertEqual(self.read_manifest()["status"], "ready_to_commit")
+         hook.write_text(installed)
+-        self.assertEqual(
+-            self.finish("--verify-command", "python3 -c pass", "--reuse").returncode, 0
+-        )
++        self.assertEqual(self.finish("--reuse").returncode, 0)
+         self.assertNotIn("finish_error", self.read_manifest())
+ 
+     def test_status_reports_existing_failed_reason_and_dispatch(self):
+@@ -830,9 +733,7 @@ class FlowCliTest(unittest.TestCase):
+         self.assertIn("missing=", result.stderr)
+ 
+     def test_crash_recovery_rejects_wrong_commit_parent(self):
+-        self.assertEqual(
+-            self.finish("--verify-command", "python3 -c pass").returncode, 0
+-        )
++        self.assertEqual(self.finish().returncode, 0)
+         manifest = self.read_manifest()
+         manifest.update(status="ready_to_commit", pre_commit_head="bad-parent")
+         self.save(manifest)
+@@ -841,31 +742,18 @@ class FlowCliTest(unittest.TestCase):
+         self.assertEqual(result.returncode, 2)
+         self.assertEqual(before, self.git("rev-parse", "HEAD"))
+ 
++
+     def test_status_separates_full_suite_and_pending_manual(self):
+         self.manifest.update(
+             verification_commands=[
+                 {"command": "python3 -c pass", "scope": "full", "exit_code": 2},
+-                {
+-                    "command": "python3 -m unittest tests.test_x",
+-                    "scope": "related",
+-                    "exit_code": 0,
+-                },
++                {"command": "python3 -m unittest tests.test_x", "scope": "related", "exit_code": 0},
+             ],
+             item_results={
+-                "1.1": {
+-                    "status": "delivered",
+-                    "files": ["code.py"],
+-                    "evidence": "ran:x",
+-                    "observed": "看到列表",
+-                    "observed_evidence": "pending-manual:開列表頁捲到底",
+-                },
+-                "1.2": {
+-                    "status": "delivered",
+-                    "files": ["code.py"],
+-                    "evidence": "ran:x",
+-                    "observed": "看到回應",
+-                    "observed_evidence": "ran:curl -> 200",
+-                },
++                "1.1": {"status": "delivered", "files": ["code.py"], "evidence": "ran:x",
++                        "observed": "看到列表", "observed_evidence": "pending-manual:開列表頁捲到底"},
++                "1.2": {"status": "delivered", "files": ["code.py"], "evidence": "ran:x",
++                        "observed": "看到回應", "observed_evidence": "ran:curl -> 200"},
+             },
+         )
+         self.save()
+@@ -873,20 +761,18 @@ class FlowCliTest(unittest.TestCase):
+         self.assertEqual(result.returncode, 0, result.stderr)
+         value = json.loads(result.stdout)
+         self.assertEqual(value["full_suite"], 2)
+-        self.assertEqual(
+-            value["pending_manual"], [{"item": "1.1", "steps": "開列表頁捲到底"}]
+-        )
++        self.assertEqual(value["pending_manual"], [{"item": "1.1", "steps": "開列表頁捲到底"}])
+         self.assertEqual(value["latest_verification"]["exit_code"], 0)
+         text = self.cli("status", "--run-id", "r1").stdout
+         self.assertIn("full_suite: 2 / pending_manual: 1", text)
+-        self.manifest["verification_commands"] = self.manifest["verification_commands"][
+-            1:
+-        ]
++        self.manifest["verification_commands"] = self.manifest["verification_commands"][1:]
+         self.manifest["item_results"] = {}
+         self.save()
+         value = json.loads(self.cli("status", "--run-id", "r1", "--json").stdout)
+         self.assertEqual((value["full_suite"], value["pending_manual"]), (None, []))
+ 
++
++
+     def test_scope_accepts_symlink_entries_but_not_directories(self):
+         (self.repo / "pkg").mkdir()
+         (self.repo / "pkg" / "x.py").write_text("")
+@@ -895,7 +781,6 @@ class FlowCliTest(unittest.TestCase):
+         self.git("reset", "-q", "code.py")
+         sys.path.insert(0, str(CLI.parent))
+         import flow
+-
+         with self.assertRaises(ValueError):
+             flow.scope_check(["pkg", "link"])
+         cwd = os.getcwd()
+@@ -906,5 +791,6 @@ class FlowCliTest(unittest.TestCase):
+             os.chdir(cwd)
+ 
+ 
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tests/test_tier1_adaptive.py b/tests/test_tier1_adaptive.py
+index e044a93..ff7bc67 100644
+--- a/tests/test_tier1_adaptive.py
++++ b/tests/test_tier1_adaptive.py
+@@ -305,8 +305,6 @@ class AdaptiveTier1Test(unittest.TestCase):
+         self.prepare(ok=False)
+         result = self.cli(
+             "finish",
+-            "--verify-command",
+-            'python3 -c "pass"',
+             "--rerun-reason",
+             "evidence_refresh",
+             "--run-id",
+@@ -344,8 +342,6 @@ class AdaptiveTier1Test(unittest.TestCase):
+         self.review()
+         self.cli(
+             "finish",
+-            "--verify-command",
+-            'python3 -c "pass"',
+             "--rerun-reason",
+             "evidence_refresh",
+             "--run-id",
+@@ -457,8 +453,6 @@ class AdaptiveTier1Test(unittest.TestCase):
+                 self.tool_gate(SCRIPTS / "eval_gates.py", ok=False)
+                 self.cli(
+                     "finish",
+-                    "--verify-command",
+-                    'python3 -c "pass"',
+                     "--run-id",
+                     "demo",
+                     "--message",

@@ -40,7 +40,7 @@ class HarnessFlowTest(unittest.TestCase):
                         env=env,
                         text=True,
                         capture_output=True,
-                        **kwargs
+                        **kwargs,
                     )
 
                 manifest = root / "run/flow.json"
@@ -102,7 +102,7 @@ class HarnessFlowTest(unittest.TestCase):
                 )
                 (root / "answer.py").write_text("value = 1\n")
                 (root / "test_answer.py").write_text(
-                    "import unittest\nfrom answer import value\nclass AnswerTest(unittest.TestCase):\n    def test_value(self):\n        self.assertEqual(value, 2)\n"
+                    "import unittest\nfrom answer import value\n\n\nclass AnswerTest(unittest.TestCase):\n    def test_value(self):\n        self.assertEqual(value, 2)\n"
                 )
                 command = "python3 -m unittest test_answer"
                 result = call(
@@ -218,9 +218,10 @@ class HarnessFlowTest(unittest.TestCase):
                         "completed_at": final["completed_at"],
                     },
                 )
-            with self.subTest(
-                harness=harness, scenario="resume"
-            ), tempfile.TemporaryDirectory() as tmp:
+            with (
+                self.subTest(harness=harness, scenario="resume"),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
                 root = Path(
                     runner.build_fixture(
                         str(ROOT / "evals/resume-interrupted"), tmp, harness
