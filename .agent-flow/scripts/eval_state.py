@@ -18,6 +18,8 @@
                                                    # 只寫 sub_task 執行紀錄；提交快照仍須 run_verify
   python3 .agent-flow/scripts/eval_state.py list-files      # 所有 sub_task files 聯集（餵 related --files）
   python3 .agent-flow/scripts/eval_state.py archive         # 驗證後歸檔 run/<run_id>.eval.json 並刪除 eval_state.json
+  python3 .agent-flow/scripts/eval_state.py abandon ID --reason TEXT
+                                                   # 放棄 run：eval_state.json 移至 run/abandoned/ID.json，manifest 標 aborted
 
 archive 前驗證全部 sub_task passed 且測試欄位齊備（同 eval_gates 的 commit gate 標準），
 驗證不過即 exit 2 不落盤。exit 0 = 成功；exit 1 = 使用錯誤；exit 2 = 驗證不過。
@@ -636,8 +638,8 @@ def cmd_hitl_confirm(args):
         # 訊息不印環境變數名：被擋的一方不需要知道哪個變數決定了判定（名稱留在註解與測試）
         fail(
             "無人看管的 session 不得自行確認 HITL：沒有人可以確認，確認本身不成立\n"
-            f"→ 正確行為：停在這一步，把「N tasks／M items」計畫與待裁示項回報，結束本次執行；"
-            f"由有人看管的 session 接手（依 eval-flow-resume 讀檔續跑）"
+            "→ 正確行為：停在這一步，把「N tasks／M items」計畫與待裁示項回報，結束本次執行；"
+            "由有人看管的 session 接手（依 eval-flow-resume 讀檔續跑）"
         )
     m["hitl_confirmed_at"] = (
         f"{datetime.datetime.now().strftime('%Y-%m-%d %H:%M')} — {note}"
@@ -808,6 +810,29 @@ def cmd_archive(args):
     )
 
 
+def cmd_abandon(args):
+    path = checked_manifest_path(args.run_id)
+    manifest = run_evidence.load_json(path)
+    if manifest.get("status") not in flow_rules.PENDING_STATUSES:
+        fail(f"{path} status 為 {manifest.get('status')!r}：只能放棄未完成的 run")
+    reason = args.reason.strip()
+    if not reason:
+        fail("--reason 不可為空")
+    abandoned_path = os.path.join("run", "abandoned", f"{args.run_id}.json")
+    if os.path.exists(STATE_PATH):
+        state_run_id = load().get("run_id")
+        if state_run_id != args.run_id:
+            fail(f"{STATE_PATH} 的 run_id 為 {state_run_id!r}，與 {args.run_id} 不符")
+        if os.path.exists(abandoned_path):
+            fail(f"{abandoned_path} 已存在")
+        os.makedirs(os.path.dirname(abandoned_path), exist_ok=True)
+        os.replace(STATE_PATH, abandoned_path)
+    manifest.update(status="aborted", failed_reason=reason)
+    save(manifest, path)
+    append_event(args.run_id, "abandon", args)
+    print(f"[eval-state] abandon: {path} 已標 aborted")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -931,6 +956,13 @@ def main():
 
     p = sub.add_parser("archive")
     p.set_defaults(func=cmd_archive)
+
+    p = sub.add_parser(
+        "abandon", help="使用者決定放棄的 run：移出 eval_state.json 並標 aborted"
+    )
+    p.add_argument("run_id")
+    p.add_argument("--reason", required=True)
+    p.set_defaults(func=cmd_abandon)
 
     args = parser.parse_args()
     import work_root

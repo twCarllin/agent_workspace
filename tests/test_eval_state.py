@@ -349,6 +349,59 @@ class EvalStateHelperTest(unittest.TestCase):
         self.assertEqual(archived["run_id"], "2026-07-15-demo")
         self.assertEqual(archived["sub_tasks"][0]["checked_by"], "reviewer:④")
 
+    def write_manifest(self, run_id="2026-07-15-demo"):
+        os.makedirs("run", exist_ok=True)
+        Path(f"run/{run_id}.json").write_text(
+            json.dumps(
+                {
+                    "run_id": run_id,
+                    "tier": 1,
+                    "status": "in_progress",
+                    "spec_inline": "demo",
+                }
+            )
+        )
+
+    def read_manifest(self, run_id="2026-07-15-demo"):
+        return json.loads(Path(f"run/{run_id}.json").read_text())
+
+    def test_abandon_moves_unpassed_state_and_frees_work_root(self):
+        import work_root
+
+        subprocess.run(["git", "init", "-q"], check=True, capture_output=True)
+        self.bootstrap()
+        self.write_manifest()
+        run_cli("abandon", "2026-07-15-demo", "--reason", "使用者放棄")
+        self.assertFalse(os.path.exists("eval_state.json"))
+        moved = json.loads(Path("run/abandoned/2026-07-15-demo.json").read_text())
+        self.assertEqual(moved["sub_tasks"][0]["status"], "in_progress")
+        manifest = self.read_manifest()
+        self.assertEqual(manifest["status"], "aborted")
+        self.assertEqual(manifest["failed_reason"], "使用者放棄")
+        self.write_manifest("2026-07-16-next")
+        self.assertEqual(work_root.state_root("."), Path(".").resolve())
+        Path("eval_state.json").write_text(
+            Path("run/abandoned/2026-07-15-demo.json").read_text()
+        )
+        self.assertEqual(self.exit_of("archive")[0], 2)
+
+    def test_abandon_without_state_only_marks_manifest(self):
+        self.write_manifest()
+        run_cli("abandon", "2026-07-15-demo", "--reason", "不再續跑")
+        self.assertEqual(self.read_manifest()["status"], "aborted")
+        self.assertFalse(os.path.exists("run/abandoned"))
+
+    def test_abandon_rejects_mismatched_state_run_id(self):
+        self.bootstrap()
+        self.write_manifest("2026-07-16-other")
+        code, err = self.exit_of("abandon", "2026-07-16-other", "--reason", "x")
+        self.assertEqual(code, 1)
+        self.assertIn("不符", err)
+        self.assertEqual(self.read_state()["run_id"], "2026-07-15-demo")
+        self.assertEqual(
+            self.read_manifest("2026-07-16-other")["status"], "in_progress"
+        )
+
     def test_legacy_flat_subtask_with_extra_keys_still_operable(self):
         """向後相容：舊 eval_state 帶 `risk_analysis` 等已移除的鍵，子命令仍須能對其操作。"""
         self.bootstrap()

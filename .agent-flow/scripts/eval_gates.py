@@ -240,8 +240,8 @@ def check_manifest_deletion():
         if MANIFEST_RE.match(path):
             block(
                 f"{path} 被刪除：manifest 是冷溯源檔，永不可刪除。"
-                f'這個 run 若要放棄，改標記 status: "aborted" 並填寫 failed_reason，不要刪檔\n'
-                f"→ 補救：`git restore --staged {path}`（取消刪除的暫存），再視需要標 aborted",
+                f"這個 run 若要放棄，用 `python3 .agent-flow/scripts/eval_state.py abandon {MANIFEST_RE.match(path).group('run_id')} --reason '<原因>'`，不要刪檔\n"
+                f"→ 補救：`git restore --staged {path}`（取消刪除的暫存），再視需要執行 abandon",
                 gate_id="gate.manifest_deleted",
                 run_id=MANIFEST_RE.match(path).group("run_id"),
             )
@@ -314,7 +314,7 @@ def check_inprogress_runs():
             block(
                 f"{path} 仍為 {m.get('status')}：該 run 尚未完成，不可在缺 Run-Id 的情況下 commit\n"
                 f"→ 補救：走完 eval-flow step 5／6（填四欄憑據、status 設 ready_to_commit），並於 commit message 加 Run-Id；"
-                f'若決定放棄該 run，改標 status: "aborted" 並填 failed_reason（不要刪檔）',
+                f"若決定放棄該 run，用 `python3 .agent-flow/scripts/eval_state.py abandon {m.get('run_id')} --reason '<原因>'`（不要刪檔）",
                 gate_id="gate.run_unfinished",
                 run_id=m.get("run_id"),
             )
@@ -434,7 +434,7 @@ def _check_write_at_root(rel):
     block(
         f"{manifest_path} 尚未通過開始條件（phase={manifest_phase(manifest)}）：不可寫 {rel}\n"
         f"→ 補救一：{remedy}\n"
-        f"→ 補救二：本 run 不再續跑 → 由使用者裁決把該 manifest 的 status 改 aborted（並填 failed_reason）\n"
+        f"→ 補救二：本 run 不再續跑 → 由使用者裁決後執行 `python3 .agent-flow/scripts/eval_state.py abandon {run_id} --reason '<原因>'`\n"
         f"（溯源與規格檔不受本 gate 限制：{'／'.join(WRITE_GATE_EXEMPT_PREFIXES)} 與 eval_state.json 照常可寫）",
         gate_id="gate.write_before_hitl",
         run_id=run_id,
@@ -531,7 +531,7 @@ def _resolve_root(payload):
 
 
 def run_hook():
-    global _hint_enabled, _hook_run_id
+    global _hint_enabled, _hook_run_id  # noqa: PLW0603
     _hook_run_id = None
     _hint_enabled = True  # 只在 hook 模式附提示；--validate 為人工自檢，不需要
     try:
