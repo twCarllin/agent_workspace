@@ -24,6 +24,19 @@ def adaptive_tier1(manifest):
     )
 
 
+def single_delivery(manifest: dict) -> bool:
+    return (
+        adaptive_tier1(manifest)
+        and manifest.get("item_accounting_required") is False
+        and isinstance(manifest.get("acceptance"), str)
+        and bool(manifest["acceptance"].strip())
+        and manifest.get("task_file") is None
+        and "item_plan" not in manifest
+        and not manifest.get("partial_acceptance")
+        and not manifest.get("all_in")
+    )
+
+
 def plan_timestamp(manifest):
     """Keep authorization records separate from actual human confirmation."""
     if adaptive_tier1(manifest) and manifest.get("plan_recorded_at"):
@@ -50,6 +63,8 @@ def validate_self_review(manifest):
 
 def requires_item_accounting(manifest):
     """Older manifests retain the contract of their recorded framework version."""
+    if single_delivery(manifest):
+        return False
     version = str(manifest.get("framework_version", ""))
     parts = (
         tuple(int(part) for part in version.split("."))

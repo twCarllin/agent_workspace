@@ -20,6 +20,9 @@ class AdaptiveTier1Test(unittest.TestCase):
         self.git("init", "-q")
         (self.root / "task.md").write_text("## Task 1: demo\n- [ ] 1.1 behavior\n")
         (self.root / "source.py").write_text("value = 1\n")
+        self.init_run("--task-file", "task.md")
+
+    def init_run(self, *record):
         self.cli(
             "init-run",
             "--run-id",
@@ -32,8 +35,7 @@ class AdaptiveTier1Test(unittest.TestCase):
             "small",
             "--test-command",
             'python3 -c "pass"',
-            "--task-file",
-            "task.md",
+            *record,
         )
 
     def git(self, *args):
@@ -197,7 +199,7 @@ class AdaptiveTier1Test(unittest.TestCase):
             entry=ROOT / ".claude/hooks/eval_state.py",
         )
 
-    def prepare_integration(self, ignored_contract=False):
+    def prepare_integration(self, ignored_contract=False, single=False):
         self.git("config", "user.email", "test@example.invalid")
         self.git("config", "user.name", "Adaptive Test")
         (self.root / ".gitignore").write_text("run/\ntask/\nspec/\n")
@@ -216,7 +218,8 @@ class AdaptiveTier1Test(unittest.TestCase):
         self.cli(
             "--attach", "--target", str(self.root), entry=ROOT / "install_harness.py"
         )
-        self.start()
+        if not single:
+            self.start()
         (self.root / "source.py").write_text("value = 2\n")
         self.git("add", "source.py")
 
@@ -287,6 +290,63 @@ class AdaptiveTier1Test(unittest.TestCase):
         self.assertEqual(
             json.loads(result.stdout)["review_evidence"]["review_kind"], "self"
         )
+
+    def test_single_delivery_finishes_and_binds_acceptance(self):
+        (self.root / "run/demo.json").unlink()
+        self.init_run("--acceptance", "source value is 2")
+        self.prepare_integration(single=True)
+        command = 'python3 -B -c "from source import value; assert value == 2"'
+        self.verify(command)
+        self.review()
+        manifest = self.read()
+        self.write(dict(manifest, acceptance="source value is 3"))
+        self.prepare(ok=False)
+        self.write(manifest)
+        self.cli(
+            "finish",
+            "--verify-command",
+            command,
+            "--reuse",
+            "--run-id",
+            "demo",
+            "--message",
+            "change",
+            "--files",
+            "source.py",
+            entry=SCRIPTS / "flow.py",
+        )
+        result = self.read()
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(
+            result["commit_sha"], self.git("rev-parse", "HEAD").stdout.strip()
+        )
+        self.assertIsNone(result["task_file"])
+        self.assertNotIn("item_results", result)
+
+    def test_single_delivery_promotes_in_place(self):
+        (self.root / "run/demo.json").unlink()
+        self.init_run("--acceptance", "behavior")
+        self.cli("require-review", "demo", "--reason", "coverage gap")
+        before = self.read()
+        self.cli(
+            "start-run",
+            "demo",
+            "--authorization",
+            "split delivery",
+            "--task-file",
+            "missing.md",
+            ok=False,
+        )
+        self.assertEqual(self.read(), before)
+        self.start("--task-file", "task.md")
+        result = self.read()
+        self.assertEqual(result["acceptance"], "behavior")
+        self.assertEqual(result["review_reasons"], ["coverage gap"])
+        self.assertEqual(result["item_plan"]["items"][0]["id"], "1.1")
+        self.verify()
+        self.review(ok=False)
+        self.review("reviewer:manual")
+        self.prepare(ok=False)
 
     def test_completion_paths_reject_stale_self_and_unsettled_items(self):
         self.prepare_integration()

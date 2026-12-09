@@ -172,7 +172,9 @@ def validate_results(manifest, files=None, allow_pending=False):
         if status == "delivered":
             validate_files(result.get("files"))
             if requires_observed(manifest):
-                validate_observed(result.get("observed"), result.get("observed_evidence"))
+                validate_observed(
+                    result.get("observed"), result.get("observed_evidence")
+                )
             if files is not None:
                 require(
                     set(result["files"]) <= set(files),
@@ -335,6 +337,10 @@ def main():
         )
         manifest_path = Path("run") / f"{args.run_id}.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        require(
+            manifest.get("task_file"),
+            "逐項對帳前先建立 task 檔並用 start-run --task-file 轉入",
+        )
         task_text = Path(manifest["task_file"]).read_text(encoding="utf-8")
         if args.command == "confirm-plan":
             confirm_plan(manifest, task_text)

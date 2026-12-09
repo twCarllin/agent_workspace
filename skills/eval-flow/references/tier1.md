@@ -22,6 +22,20 @@
   自查是執行者檢查，不宣稱獨立審查；不以欄位齊全代表需求已滿足。
 - **具體疑點**：按問題選用系統調查、設計比較、影響分析、對抗驗證或結構修正方法；需要委派時附問題原文，選對應角色。保留結論與證據位置，不固定派角色；既有 HITL 與審查判斷不變。已有方案的具名設計疑點，實作前依 design-comparison「實作前的獨立設計檢查」交給未參與方案設計的 agent。
 
+### 單一交付
+
+已授權、可還原、單人一次交付，且既有驗證能涵蓋主要行為時，使用 manifest 記錄。先查工作樹與 preflight，再執行：
+
+```sh
+python3 .agent-flow/scripts/eval_state.py init-run --run-id <id> --harness codex --spec-inline '<已授權需求>' --tier-rationale '<判級理由>' --test-command '<測試命令>' --acceptance '<可觀察、可驗證的交付條件>'
+```
+
+此命令直接記錄授權並開始。實作後 stage 本次檔案，用 `run_verify.py` 驗證驗收條件，按步驟 5 的 `review-run` 與 `flow.py finish` 完成核對與提交。需求、驗收條件、驗證結果和 commit SHA 均在同一份 manifest，省去 task 檔、勾選與逐項登錄。
+
+需要拆項、交接、獨立派審或部分交付時，將原驗收條件和新增項目寫入 task 檔，執行 `eval_state.py start-run <id> --task-file <路徑> --authorization '<已授權範圍>'`，在同一 run 接續步驟 4–5。具名審查原因仍須記錄；部分交付仍需使用者裁示。
+
+### 使用獨立 task 檔
+
 1. **精簡初始化**：執行 `git status --porcelain`，確認本次範圍。既有變更可保留且不需覆寫時繼續；只有歸屬不明或必須覆寫時才提問。再執行 `flow.py preflight --harness <codex|claude>`；`hook_trust: unknown` 表示無原生執行證據，不表示已啟用，也不阻止已授權的本地工作。完成 Router 分級後，執行 `eval_state.py init-run --run-id <id> --harness <codex|claude> --spec-inline '<需求>' --tier-rationale '<理由碼與理由>' --test-command '<全套測試>' --task-file task/<當天日期>-<run-id>.md`；保存使用者需求、
    分級理由、驗證命令與 task 路徑。每個 run 使用獨立 task 檔；初始化前確認路徑未被其他 run 使用。不建 `eval_state.json`。
    **intent gate（不可鬆）**：`spec_path` 與 `spec_inline` 至少一個非空。

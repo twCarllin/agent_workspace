@@ -181,6 +181,9 @@ def cmd_init_run(args):
             fail(f"--{key.replace('_', '-')} 不可為空字串")
     if args.task_file is not None and not args.task_file.strip():
         fail("--task-file 不可為空字串")
+    acceptance = getattr(args, "acceptance", None)
+    if acceptance is not None and not acceptance.strip():
+        fail("--acceptance 不可為空字串")
     if os.path.exists(path):
         fail(f"{path} 已存在：不得覆寫既有 run")
     with open(
@@ -214,6 +217,14 @@ def cmd_init_run(args):
         "review_evidence": None,
         "verification_commands": [],
     }
+    if acceptance is not None:
+        manifest.update(
+            acceptance=acceptance.strip(),
+            phase="decomposed",
+            plan_recorded_at=manifest["created_at"],
+            plan_authorization=args.spec_inline,
+            item_accounting_required=False,
+        )
     os.makedirs("run", exist_ok=True)
     with open(path, "x", encoding="utf-8") as stream:
         json.dump(manifest, stream, ensure_ascii=False, indent=2)
@@ -228,11 +239,19 @@ def cmd_start_run(args):
     manifest = run_evidence.load_json(path)
     if not flow_rules.adaptive_tier1(manifest) or manifest.get("all_in"):
         fail("start-run 僅適用 adaptive Tier 1")
+    task_file = getattr(args, "task_file", None)
+    if task_file is not None:
+        if not flow_rules.single_delivery(manifest) or not task_file.strip():
+            fail("--task-file 只用於將單一交付轉入 task 路徑")
+        manifest.update(task_file=task_file, item_accounting_required=True)
+        manifest.update(verify_passed=None, checked_by=None, review_evidence=None)
+        manifest.pop("self_review_snapshot", None)
+    expected_phase = "decomposed" if task_file is not None else "init"
     if (
         manifest.get("status") != "in_progress"
-        or flow_rules.manifest_phase(manifest) != "init"
+        or flow_rules.manifest_phase(manifest) != expected_phase
     ):
-        fail("start-run 只接受 init 的進行中 run")
+        fail(f"start-run 需要 {expected_phase} 的進行中 run")
     if not args.authorization.strip():
         fail("--authorization 不可為空")
     if not (manifest.get("spec_path") or manifest.get("spec_inline")):
@@ -845,12 +864,23 @@ def main():
     p.add_argument("--spec-inline", required=True)
     p.add_argument("--tier-rationale", required=True)
     p.add_argument("--test-command", required=True)
-    p.add_argument("--task-file")
+    records = p.add_mutually_exclusive_group()
+    records.add_argument("--task-file")
+    records.add_argument(
+        "--acceptance",
+        default=argparse.SUPPRESS,
+        help="以單一可驗收條件開始已授權的 Tier 1",
+    )
     p.set_defaults(func=cmd_init_run)
 
     p = sub.add_parser("start-run", help="記錄 adaptive Tier 1 已授權計畫")
     p.add_argument("run_id")
     p.add_argument("--authorization", required=True)
+    p.add_argument(
+        "--task-file",
+        default=argparse.SUPPRESS,
+        help="單一交付需要拆項或交接時，轉用 task 檔",
+    )
     p.add_argument("--review-reason", action="append", default=[])
     p.set_defaults(func=cmd_start_run)
 

@@ -79,6 +79,8 @@ Tier 1／2 在**接手既有 run**及**準備收尾**時預設查詢一次；同
 新 `init-run` 記 `tier1_policy: "adaptive-v1"`。適用判斷與問題觸發條件見
 `skills/eval-flow/references/tier1.md`；Tier 2 沿用逐 task 的獨立審查。
 
+單一交付以 `init-run --acceptance` 取代下例的 `--task-file` 及 `start-run`，直接進入實作及驗證。途中需要拆項或交接時，建立 task 檔並以 `start-run <id> --task-file <路徑> --authorization <已授權範圍>` 接續原 run。
+
 ```sh
 python3 .agent-flow/scripts/eval_state.py init-run --run-id <id> \
   --harness codex --spec-inline '<需求>' --tier-rationale '<理由>' \

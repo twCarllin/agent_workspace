@@ -85,5 +85,5 @@
 ## Task Principle
 
 - **產出物自足性（換手的前提）**：Spec、usage 報告、task 檔、風險報告必須**不依賴對話上下文**即可讀懂——不得出現「如上所述」「依先前討論」等指涉對話的內容；task item 必須寫明確檔案路徑與 DoD。標準是：任何未參與對話的 AI／工程師讀檔即可接手。**引用其他 run 產出檔（spec／usage／impact 路徑＋節次）不算依賴對話**——應指向式引用、不重述內容
-- 新增任務時，使用**當天日期與 run ID** 命名的獨立檔案（例如 `task/2026-04-18-example.md`）；讀取或恢復既有 run 時，以 manifest 的 task_file 為準
+- 符合 Tier 1 單一交付條件時將驗收條件直接記在 manifest（見 eval-flow 的 Tier 1 路徑）。需要獨立 task 檔時，使用**當天日期與 run ID** 命名的獨立檔案（例如 `task/2026-04-18-example.md`）；讀取或恢復既有 run 時，以 manifest 的 task_file 為準
 - 拆分粒度、[P] 平行標註、item 四要素等規則住 **task-decomposition** skill

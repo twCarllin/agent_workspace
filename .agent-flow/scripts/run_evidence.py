@@ -12,10 +12,11 @@ from flow_rules import (
     RuleViolation,
     adaptive_tier1,
     plan_timestamp,
+    single_delivery,
     validate_self_review,
     MANIFEST_RE,
     validate_credentials,
-    validate_state,
+    validate_state as validate_state,
     validate_manifest_basic,
     validate_manifest_tier,
     validate_archive,
@@ -101,9 +102,11 @@ def review_contract_snapshot(manifest):
         and contract["plan_authorization"].strip()
     ):
         raise RuleViolation("缺自查授權來源")
+    if "acceptance" in manifest:
+        contract["acceptance"] = manifest["acceptance"]
     for key in ("task_file", "spec_path"):
         path = contract[key]
-        if key == "spec_path" and path is None:
+        if path is None and (key == "spec_path" or single_delivery(manifest)):
             continue
         if not isinstance(path, str) or not path.strip():
             raise RuleViolation(f"缺自查來源：{key}")
